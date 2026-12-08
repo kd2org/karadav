@@ -1440,6 +1440,10 @@ class Server
 
 		header('Content-Type: application/xml; charset=utf-8', true);
 
+		if ($e->getCode() === 401) {
+			header(sprintf('WWW-Authenticate: Basic realm="%s"', str_replace('"', '\'', $e->getMessage())));
+		}
+
 		printf('<?xml version="1.0" encoding="utf-8"?><d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:message>%s</s:message></d:error>', htmlspecialchars($e->getMessage(), ENT_XML1));
 	}
 
