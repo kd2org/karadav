@@ -10,9 +10,9 @@ $relative_uri = '/' . ltrim(substr($uri, strlen($base_uri)), '/');
 
 $s = new Server;
 
-$method = $_SERVER['REQUEST_METHOD'] ?? $_SERVER['REDIRECT_REQUEST_METHOD'];
+$method = $_SERVER['REDIRECT_REQUEST_METHOD'] ?? $_SERVER['REQUEST_METHOD'];
 
-if (PHP_SAPI == 'cli-server') {
+if (PHP_SAPI === 'cli-server') {
 	file_put_contents('php://stderr', $uri . "\n");
 
 	// If file exists, just serve it
@@ -25,10 +25,6 @@ if (PHP_SAPI == 'cli-server') {
 		&& is_dir(__DIR__ . rtrim($relative_uri, '/'))) {
 		return false;
 	}
-}
-
-if (isset($_SERVER['REDIRECT_REQUEST_METHOD'])) {
-	$_SERVER['REQUEST_METHOD'] = $_SERVER['REDIRECT_REQUEST_METHOD'];
 }
 
 if (!$s->route($uri, $relative_uri)) {

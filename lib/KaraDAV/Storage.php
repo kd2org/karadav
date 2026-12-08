@@ -13,6 +13,7 @@ class Storage extends AbstractStorage implements TrashInterface
 	protected User $user;
 	protected NextCloud $nextcloud;
 	protected array $properties = [];
+	protected ?string $permissions = null;
 	protected ?stdClass $quota = null;
 	protected ?string $root;
 
@@ -59,6 +60,22 @@ class Storage extends AbstractStorage implements TrashInterface
 		$this->user = $user;
 		$this->ensureDirectoryExists($user->path);
 		$this->root = realpath($user->path) . '/';
+	}
+
+	public function setRoot(string $path, ?int $max_quota = null, ?string $permissions = null): void
+	{
+		$this->root = realpath($this->user->path) . '/' . $path;
+
+		// Custom quota (eg. for shared directories)
+		if (null !== $max_quota) {
+			$this->quota->total = $max_quota;
+			$this->quota->used = Storage::getDirectorySize($this->root);
+			$this->quota->free = min(0, $max_quota - $this->quota->used);
+		}
+
+		if (null !== $permissions) {
+			$this->permissions = $permissions;
+		}
 	}
 
 	public function getUserURL(): string
@@ -244,6 +261,13 @@ class Storage extends AbstractStorage implements TrashInterface
 		return file_exists($path);
 	}
 
+	public function isDir(string $uri): bool
+	{
+		$path = $this->root . $uri;
+		$this->validatePath($path);
+		return is_dir($path);
+	}
+
 	protected function getRecursiveFileProperty(string $uri, string $prop): null|int|string
 	{
 		if ($prop === 'size') {
@@ -396,6 +420,15 @@ class Storage extends AbstractStorage implements TrashInterface
 					}
 				}
 
+				// Restrict permissions (eg. for shares)
+				if (null !== $this->permissions) {
+					foreach ($permissions as $i => $permission) {
+						if (!str_contains($this->permissions, $permission)) {
+							unset($permissions[$i]);
+						}
+					}
+				}
+
 				return implode('', $permissions);
 			case NextCloud::PROP_NC_TRASHBIN_FILENAME:
 				if (0 !== strpos($uri, '.trash/')) {
@@ -453,7 +486,14 @@ class Storage extends AbstractStorage implements TrashInterface
 		}
 
 		if (null === $properties) {
-			$properties = array_merge(WebDAV::BASIC_PROPERTIES, ['DAV::getetag', NextCloud::PROP_OC_ID, NextCloud::PROP_OC_FILEID]);
+			$extended_props = [
+				'DAV::getetag',
+				NextCloud::PROP_OC_ID,
+				NextCloud::PROP_OC_FILEID,
+				NextCloud::PROP_OC_PERMISSIONS,
+			];
+
+			$properties = array_merge(WebDAV::BASIC_PROPERTIES, $extended_props);
 		}
 
 		// Make sure resourcetype is always included, even if not requested,

@@ -1,27 +1,35 @@
-## 0.7.0 beta 7 - ??
+## 0.8.0 - December 8, 2026
 
-* Update WebDAV file manager: now implements copy/cut/paste/zip, code editor, better markdown rendering, gallery view…
+* Add support for sharing files and directories
+* Updated web browser WebDAV file manager:
+  * Quota is displayed
+  * Cut/Copy/Paste selected files and directories to copy/move them
+  * Gallery view
+  * Better markdown rendering
+  * Download selected files/dirs as ZIP
+  * French translation
+  * Lots of other stuff
 * Various fixes
 
-## 0.7.0 beta 6 - August 29, 2026
+## 0.7.3 - August 29, 2026
 
 * Quotas should now work on 32-bits platforms (testing needed, please report)
 * Fix used quota calculation when disk_*_space functions return invalid values (@rookiejet)
 * Fix LDAP class declarations (@rookiejet)
 * Various iOS clients fixes (@rookiejet)
 
-## 0.7.0 beta 5 - August 28, 2026
+## 0.7.2 - August 28, 2026
 
 * fix LDAP issues (thanks @rookiejet)
 * fix error when gettext is not installed (thanks @rookiejet)
 
-## 0.7.0 beta 3 and 4 - August 15, 2026
+## 0.7.1 - August 15, 2026
 
 * various fixes for iOS clients (they are still blocked by default, please test by setting `BLOCK_IOS_APPS = false` in `config.local.php` and report)
 * various fixes for move/rename
 * fix thumbnail and other issues with relative or absolute paths in index
 
-## 0.7.0 beta 1 and 2 - December 2025
+## 0.7.0 - December 2025
 
 * New design! New logo!
 * Moved HTML code to templates

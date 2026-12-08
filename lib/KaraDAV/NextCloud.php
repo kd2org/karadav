@@ -292,7 +292,6 @@ class NextCloud extends WebDAV_NextCloud implements SharesInterface
 			return;
 		}
 
-		$this->requireAuth();
 		$uri = preg_replace(self::WEBDAV_BASE_REGEXP, '', $uri);
 
 		if (!$this->storage->exists($uri)) {
@@ -354,16 +353,21 @@ class NextCloud extends WebDAV_NextCloud implements SharesInterface
 		$id = $this->storage->getFileId($uri);
 
 		if (!$id) {
-			throw new WebDAV_Exception('Unknown file path', 404);
+			if (!$this->storage->exists($uri)) {
+				throw new WebDAV_Exception('Unknown file path', 404);
+			}
+
+			$path = $uri;
 		}
 
 		$hash = base64_encode(random_bytes(15));
 		$hash = preg_replace('/[^\w]/i', '', $hash);
 		$db = DB::getInstance();
 
-		$db->run('INSERT INTO shares (hash, file, user, permissions, expiry, password) VALUES (?, ?, ?, ?, ?, ?);',
+		$db->run('INSERT INTO shares (hash, file, path, user, permissions, expiry, password) VALUES (?, ?, ?, ?, ?, ?, ?);',
 			$hash,
 			$id,
+			$id ?? $uri,
 			$this->user->id,
 			implode('', $permissions),
 			$expiry ? $expiry->getTimestamp() : null,

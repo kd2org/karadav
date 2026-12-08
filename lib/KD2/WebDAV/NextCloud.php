@@ -708,6 +708,7 @@ abstract class NextCloud
 			$params = (object) [
 				'path'        => null,
 				'permissions' => '1',
+				'expireDate'  => null,
 				'expiry'      => null,
 				'password'    => null,
 			];
@@ -726,16 +727,16 @@ abstract class NextCloud
 				$params->password = trim($params->password);
 			}
 
-			if (isset($params->expiry)) {
-				if (strlen($params->expiry) === 10) {
-					$params->expiry = \DateTime::createFromFormat('!Y-m-d', $params->expiry) ?: null;
+			if (isset($params->expireDate)) {
+				if (strlen($params->expireDate) === 10) {
+					$params->expiry = \DateTime::createFromFormat('!Y-m-d', $params->expireDate) ?: null;
 				}
 				else {
 					try {
-						$params->expiry = new \DateTime($params->expiry);
+						$params->expiry = new \DateTime($params->expireDate);
 					}
 					catch (\Exception $e) {
-						// Ignore invalid date formats
+						throw new Exception('Invalid request: invalid expiry parameter', 400);
 					}
 				}
 			}
@@ -947,6 +948,8 @@ abstract class NextCloud
 	 */
 	protected function nc_preview(string $uri): void
 	{
+		$this->requireAuth();
+
 		$width = $_GET['x'] ?? null;
 		$height = $_GET['y'] ?? null;
 		$crop = !($_GET['a'] ?? null);
@@ -959,6 +962,8 @@ abstract class NextCloud
 
 	protected function nc_thumbnail(string $uri): void
 	{
+		$this->requireAuth();
+
 		// Remove "/index.php/apps/files/api/v1/thumbnail/"
 		$uri = str_replace(array_search('thumbnail', self::ROUTES), '', $uri);
 		$uri = trim($uri, '/');

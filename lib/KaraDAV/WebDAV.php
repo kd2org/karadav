@@ -14,16 +14,31 @@ class WebDAV extends WebDAV_Server
 			$options = [
 				'wopi_discovery_url' => WOPI_DISCOVERY_URL,
 				'server_url'         => WWW_URL,
-				'webdav_url'         => $this->storage->getUserURL(),
+				'webdav_url'         => WWW_URL . ltrim($this->base_uri, '/'),
 				'autosave'           => true,
 				'has_trash'          => true,
 			];
 
-			$uri = $this->storage->getUserURL() . $uri;
+			$url = WWW_URL . ltrim($this->base_uri, '/') . $uri;
 			$js = WWW_URL . (DEV ? 'browser/boot.js' : 'browser.min.js');
+			$prefix = null;
+
+			if (str_starts_with($this->base_uri, '/s/')) {
+				$prefix = 'browser.getThumbnailURL = (path, size=150, etag) => `${browser.webdav_url}__thumb__/${size}/${path}`;';
+			}
 
 			$out = str_replace('</head>', sprintf('<script type="text/javascript" src="%s"></script>
-				<script type="text/javascript">window.onload = () => { try { browser.init(%s, %s); } catch (e) { document.body.style.opacity = \'unset\'; throw e; } };</script>', $js, json_encode($uri), json_encode($options)), $out);
+				<script type="text/javascript">
+				window.onload = () => {
+					try {
+						%s
+						browser.init(%s, %s);
+					} catch (e) {
+						document.body.style.opacity = \'unset\';
+						throw e;
+					}
+				};
+				</script>', $js, $prefix, json_encode($url), json_encode($options)), $out);
 			$out = str_replace('<body>', '<body>
 				<style type="text/css">body { opacity: 0; }</style>
 				<noscript>

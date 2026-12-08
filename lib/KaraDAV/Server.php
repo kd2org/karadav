@@ -43,6 +43,12 @@ class Server
 
 		$this->nc->setServer($this->dav);
 
+		// Route sharing link
+		if (str_starts_with($uri, '/s/')) {
+			$this->routeShare(substr($uri, 3));
+			return true;
+		}
+
 		if ($r = $this->nc->route($relative_uri)) {
 			// NextCloud route already replied something, stop here
 			return true;
@@ -71,5 +77,50 @@ class Server
 		$this->dav->setBaseURI($base . '/files/' . $user->login . '/');
 
 		return $this->dav->route($uri);
+	}
+
+	protected function routeShare(string $uri): bool
+	{
+		$hash = strtok($uri, '/');
+		$path = strtok('');
+
+		$db = DB::getInstance();
+		$share = $db->first('SELECT * FROM shares WHERE hash = ?;', $hash);
+
+		// Expire share
+		if (isset($share->expiry)
+			&& $share->expiry < time()) {
+			$db->run('DELETE FROM shares WHERE id = ?;', $share->id);
+			$share = null;
+		}
+
+		if (!$share) {
+			http_response_code(404);
+			return true;
+		}
+
+		if ($share->password
+			&& !password_verify($_SERVER['PHP_AUTH_PW'] ?? '', $share->password)) {
+			http_response_code(401);
+			header('WWW-Authenticate: Basic realm="Please provide a password (login is not required)"');
+			return true;
+		}
+
+		$user = $this->users->getById($share->user);
+		$this->storage->setUser($user);
+
+		$root = $this->storage->getFilePathFromId($share->file);
+		$this->storage->setRoot($root, null, $share->permissions);
+
+		$this->dav->setBaseURI('/s/' . $hash . '/');
+
+		if (str_starts_with($path, '__thumb__/')
+			&& preg_match('!^__thumb__/(\d+)/(.*)$!', $path, $match)) {
+			$size = (int) $match[1];
+			$this->nc->serveThumbnail(rawurldecode($match[2]), $size, $size, true);
+			return true;
+		}
+
+		return $this->dav->route('/s/' . $uri);
 	}
 }
