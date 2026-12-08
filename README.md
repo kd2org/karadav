@@ -17,7 +17,6 @@ Its original purpose was to serve as a demo and test for the KD2 WebDAV library,
 If you are looking for an even lighter WebDAV server, try also our other server, [PicoDAV](https://fossil.kd2.org/picodav/). It isn't compatible with NextCloud/ownCloud/OpenCloud clients, but it is a single file that you can drop anywhere in your document root, nothing to install!
 
 * Fossil development repository: <https://fossil.kd2.org/karadav/>
-* Git mirror: <https://github.com/kd2org/karadav/> (PR and issues accepted)
 
 ## Features
 
@@ -28,7 +27,7 @@ If you are looking for an even lighter WebDAV server, try also our other server,
 * Integrated web file manager (using [WebDAV Manager.js](https://fossil.kd2.org/webdav-manager/)):
 	* Upload multiple files directly from browser, using paste or drag and drop
 	* Rename, delete, copy, move
-	* Create and edit text files
+	* Create and edit text files (code editor)
 	* Create directories
 	* MarkDown live preview
 	* Preview of images, text, MarkDown and PDF
@@ -36,6 +35,7 @@ If you are looking for an even lighter WebDAV server, try also our other server,
 	* Download/delete selected files from a directory
   * Download selected files as a ZIP file
   * Thumbnails
+  * File sharing
 * Support for listing and downloading files for legacy/limited/text browsers (without Javascript, or a JS stack that is too old: old Androids, Lynx, Dillo, NetSurf, etc. even curl): always have access to your files!
 * WebDAV class 1, 2, 3 support, support for Etags
 * No database server is required (SQLite is used)
@@ -60,6 +60,7 @@ KaraDAV is compatible with ownCloud, OpenCloud and NextCloud clients, because on
 
 The following specific (not part of WebDAV) features are supported:
 
+* [File sharing](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/OCS/ocs-share-api.html)
 * [NextCloud Notes](https://github.com/nextcloud/notes) [API](https://github.com/nextcloud/notes/blob/main/docs/api/v1.md) (v1.3 only)
 * [Direct download](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/OCS/ocs-api-overview.html#direct-download)
 * [Chunk upload](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/WebDAV/chunking.html)
@@ -399,7 +400,7 @@ But they mostly pass with litmus 0.13-3 supplied by Debian:
 
 * Contributions (bug reports, patches) are welcome as long as they are well-intended.
 * Keep in mind that this project is maintained on my own free time, I have no obligation to maintain it, and I have no obligation to reply quickly. I may be off hiking in the woods, are doing other interesting things that don't involve a screen.
-* New features and large patches must be discussed with the developer beforehand, or they might not get integrated (as they require a lot of work to read, understand, and merge).
+* New features and large patches must be discussed with the developers beforehand, or they might not get integrated (as they require a lot of work to read, understand, and merge).
 * Use of AI is highly discouraged (as it destroys the planet!), but:
   * Use of AI to identify bugs and sources of bugs is fine.
   * AI-generated code may be provided as a suggestion, but will never be integrated in the codebase.
@@ -420,6 +421,4 @@ Thank you:
 
 ## License
 
-This software and its dependencies are available in open source with the AGPL v3 license. This requires you to share all your source code if you include this in your software. This is voluntary.
-
-For entities wishing to use this software or libraries in a project where you don't want to have to publish all your source code, we can also sell this software with a commercial license, contact me at bohwaz /at/ kd2 /dot/ org. We can do that as we have wrote and own 100% of the source code, dependencies included, there is no third-party code here.
+This software and its dependencies are available as anti-capitalist software under the GNU AGPL v3 license.

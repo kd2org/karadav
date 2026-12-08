@@ -3,11 +3,15 @@
 namespace KaraDAV;
 
 use KD2\WebDAV\NextCloud as WebDAV_NextCloud;
+use KD2\WebDAV\NextCloud\SharesInterface;
+
 use KD2\WebDAV\Exception as WebDAV_Exception;
 use KD2\Graphics\SVG\Avatar;
 use KD2\Graphics\Image;
 
-class NextCloud extends WebDAV_NextCloud
+use DateTimeInterface;
+
+class NextCloud extends WebDAV_NextCloud implements SharesInterface
 {
 	protected Users $users;
 	protected ?User $user;
@@ -249,7 +253,7 @@ class NextCloud extends WebDAV_NextCloud
 		];
 	}
 
-	protected function nc_avatar(): void
+	protected function nc_avatar(string $uri): void
 	{
 		header('Content-Type: image/svg+xml; charset=utf-8');
 		echo Avatar::beam($_SERVER['REQUEST_URI'] ?? '', ['colors' => ['#009', '#ccf', '#9cf']]);
@@ -258,7 +262,7 @@ class NextCloud extends WebDAV_NextCloud
 	/**
 	 * File preview, new version, requires a file ID
 	 */
-	protected function nc_preview_v2(): void
+	protected function nc_preview_v2(string $uri): void
 	{
 		$id = $_GET['fileId'] ?? null;
 		$w = $_GET['x'] ?? null;
@@ -341,5 +345,31 @@ class NextCloud extends WebDAV_NextCloud
 
 		header('Content-Type: image/webp');
 		readfile($cache_path);
+	}
+
+	public function createShareLink(string $uri, array $permissions, ?DateTimeInterface $expiry, ?string $password): string
+	{
+		$this->requireAuth();
+
+		$id = $this->storage->getFileId($uri);
+
+		if (!$id) {
+			throw new WebDAV_Exception('Unknown file path', 404);
+		}
+
+		$hash = base64_encode(random_bytes(15));
+		$hash = preg_replace('/[^\w]/i', '', $hash);
+		$db = DB::getInstance();
+
+		$db->run('INSERT INTO shares (hash, file, user, permissions, expiry, password) VALUES (?, ?, ?, ?, ?, ?);',
+			$hash,
+			$id,
+			$this->user->id,
+			implode('', $permissions),
+			$expiry ? $expiry->getTimestamp() : null,
+			$password ? password_hash($password, PASSWORD_DEFAULT) : null
+		);
+
+		return WWW_URL . 's/' . $hash;
 	}
 }

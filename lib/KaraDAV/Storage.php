@@ -281,7 +281,7 @@ class Storage extends AbstractStorage implements TrashInterface
 
 		switch ($name) {
 			case 'DAV::getcontentlength':
-				return is_dir($target) ? null : self::getFilesize($target);
+				return is_dir($target) ? null : self::getFileSize($target);
 			case 'DAV::getcontenttype':
 				// ownCloud app crashes if mimetype is provided for a directory
 				// https://github.com/owncloud/android/issues/3768
@@ -375,11 +375,25 @@ class Storage extends AbstractStorage implements TrashInterface
 				$permissions = [];
 
 				if (is_writeable($target)) {
-					$permissions = [NextCloud::PERM_WRITE, NextCloud::PERM_DELETE, NextCloud::PERM_RENAME, NextCloud::PERM_MOVE, NextCloud::PERM_CREATE_FILES_DIRS];
+					$permissions = [
+						NextCloud::PERM_WRITE,
+						NextCloud::PERM_DELETE,
+						NextCloud::PERM_RENAME,
+						NextCloud::PERM_MOVE,
+						NextCloud::PERM_CREATE_FILES_DIRS
+					];
 				}
 
 				if (is_readable($target)) {
 					$permissions[] = NextCloud::PERM_READ;
+					$permissions[] = NextCloud::PERM_SHARE;
+
+					$id = $this->getFileId($uri);
+					$is_shared = DB::getInstance()->firstColumn('SELECT 1 FROM shares WHERE file = ? LIMIT 1;', $id);
+
+					if ($is_shared) {
+						$permissions[] = NextCloud::PERM_SHARED;
+					}
 				}
 
 				return implode('', $permissions);
@@ -410,7 +424,7 @@ class Storage extends AbstractStorage implements TrashInterface
 					return $this->getRecursiveFileProperty($uri, 'size') ?? 0;
 				}
 				else {
-					return self::getFilesize($target);
+					return self::getFileSize($target);
 				}
 			case WOPI::PROP_FILE_URI:
 				$id = gzcompress($uri);
@@ -420,7 +434,9 @@ class Storage extends AbstractStorage implements TrashInterface
 				break;
 		}
 
-		if (in_array($name, NextCloud::NC_PROPERTIES) || in_array($name, WebDAV::BASIC_PROPERTIES) || in_array($name, WebDAV::EXTENDED_PROPERTIES)) {
+		if (in_array($name, NextCloud::NC_PROPERTIES, true)
+			|| in_array($name, WebDAV::BASIC_PROPERTIES, true)
+			|| in_array($name, WebDAV::EXTENDED_PROPERTIES, true)) {
 			return null;
 		}
 
@@ -637,7 +653,7 @@ class Storage extends AbstractStorage implements TrashInterface
 		if (false === $move) {
 			$quota = $this->getQuota();
 
-			if (self::compareQuotaSafe($quota->free, self::getFilesize($source))) {
+			if (self::compareQuotaSafe($quota->free, self::getFileSize($source))) {
 				throw new WebDAV_Exception('Your quota is exhausted', 507);
 			}
 		}
@@ -894,11 +910,16 @@ class Storage extends AbstractStorage implements TrashInterface
 
 	public function getFileId(string $path): ?int
 	{
+		static $ids = [];
+
+		if (array_key_exists($path, $ids)) {
+			return $ids[$path];
+		}
+
 		$id = DB::getInstance()->firstColumn('SELECT id FROM files WHERE user = ? AND path = ?;',
 			$this->user->id,
 			ltrim($path, '/')
 		);
-
 
 		// root path doesn't exist in database, just assign a very large value
 		// if you have more than 1 trillion files well… you might miss one
@@ -915,6 +936,8 @@ class Storage extends AbstractStorage implements TrashInterface
 				$this->createFileCache($path);
 			}
 		}
+
+		$ids[$path] = $id;
 
 		return $id;
 	}
