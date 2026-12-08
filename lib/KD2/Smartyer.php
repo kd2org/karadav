@@ -115,6 +115,8 @@ class Smartyer
 		'trim' => 'trim',
 		'rtrim' => 'rtrim',
 		'ltrim' => 'ltrim',
+		'upper' => 'strtoupper',
+		'lower' => 'strtolower',
 		'cat' 	=> [__CLASS__, 'concatenate'],
 		'escape' => [__CLASS__, 'escape'],
 		'truncate' => [__CLASS__, 'truncate'],
@@ -569,26 +571,34 @@ class Smartyer
 
 		$compiled = $prefix . $compiled;
 
+		// The file name must be random to avoid race conditions
+		$tmp_file = sprintf('%s.%s.tmp', $this->compiled_template_path, md5(random_bytes(6)));
+
 		// Write to temporary file
-		file_put_contents($this->compiled_template_path . '.tmp', $compiled);
+		file_put_contents($tmp_file, $compiled);
 
 		$out = false;
 
 		// We can catch most errors in the first run
 		try {
-			extract($this->variables, EXTR_REFS);
+			// Extract variables in a function so our variables stay separate
+			$run = function (string $tmp_file) {
+				extract($this->variables, EXTR_REFS | EXTR_SKIP);
 
-			ob_start();
+				ob_start();
 
-			include $this->compiled_template_path . '.tmp';
+				include $tmp_file;
 
-			$out = ob_get_clean();
+				return ob_get_clean();
+			};
+
+			$out = $run($tmp_file);
 		}
 		catch (Exception $e) {
 			ob_end_clean();
 
 			if ($e instanceof Smartyer_Exception
-				|| $e->getFile() !== $this->compiled_template_path . '.tmp') {
+				|| $e->getFile() !== $tmp_file) {
 				throw $e;
 			}
 
@@ -606,7 +616,7 @@ class Smartyer
 		}
 
 		// Atomic update if everything worked, destination will be overwritten
-		rename($this->compiled_template_path . '.tmp', $this->compiled_template_path);
+		rename($tmp_file, $this->compiled_template_path);
 
 		unset($compiled, $code);
 
@@ -1187,7 +1197,7 @@ class Smartyer
 	{
 		$i = 0;
 
-		while ($key = array_shift($keys)) {
+		while (null !== ($key = array_shift($keys))) {
 			if ($i++ > 20) {
 				// Limit the amount of recusivity we can go through
 				return null;
@@ -1247,6 +1257,8 @@ class Smartyer
 				return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
 			case 'xml':
 				return htmlspecialchars($str, ENT_QUOTES | ENT_XML1, 'UTF-8');
+			case 'cdata':
+				return str_replace(']]>', ']]]]><![CDATA[>', (string)$str);
 			case 'htmlall':
 			case 'entities':
 				return htmlentities($str, ENT_QUOTES, 'UTF-8');
@@ -1354,15 +1366,17 @@ class Smartyer
 			$date = strtotime($date);
 		}
 
-		if (strpos('DATE_', $format) === 0 && defined($format)) {
+		if (strpos($format, 'DATE_') === 0 && defined($format)) {
 			return date(constant($format), $date);
 		}
-
-		if (method_exists('\KD2\Translate', 'strftime')) {
+		elseif (method_exists('\KD2\Translate', 'strftime')) {
 			return \KD2\Translate::strftime($format, $date);
 		}
 		elseif (function_exists('strftime')) {
 			return @strftime($format, $date);
+		}
+		else {
+			throw new \LogicException('strftime function not found');
 		}
 	}
 

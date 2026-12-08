@@ -43,7 +43,7 @@ class Avatar
 
 	static protected function getAngle(int $x, int $y): float
 	{
-		return atan2($y, $x) * 180 / PI;
+		return atan2($y, $x) * 180 / pi();
 	}
 
 
@@ -68,6 +68,61 @@ class Avatar
 
 		// Check contrast
 		return ($yiq >= 128) ? '#000000' : '#FFFFFF';
+	}
+
+	static public function identicon(string $str, int $width = 64, int $height = 64, int $padding = 2): string
+	{
+		// Make a 16 byte value
+		$v = array_values(unpack('C16', md5($str, true)));
+
+		$w = max(16, $width);
+		$h = max(16, $height);
+
+		// Area available inside the padding
+		$iw = $w - 2 * $padding;
+		$ih = $h - 2 * $padding;
+
+		// Grid adapted to the aspect ratio: 5x5 for a square, 11x2 for 64x16, 3x10 for 16x64...
+		$ratio = $iw / $ih;
+		$cols = max(2, min(12, (int) round(5 * sqrt($ratio))));
+		$rows = max(2, min(12, (int) round(5 / sqrt($ratio))));
+
+		$cw = $iw / $cols;
+		$ch = $ih / $rows;
+
+		$n = fn(float $x): string => rtrim(rtrim(sprintf('%.2F', $x), '0'), '.'); // compact number
+
+		// One hue per identicon (bytes 0-1), pattern bits come from bytes 2-15
+		$hue = (($v[0] << 8) | $v[1]) % 360;
+
+		$half = (int) ceil($cols / 2); // only the left half is generated, then mirrored
+		$path = '';
+		$k = 0;
+
+		for ($row = 0; $row < $rows; $row++) {
+			for ($col = 0; $col < $half; $col++, $k++) {
+				// 112 bits available, wrap around if the grid needs more (never with the 12x12 cap)
+				$bit = $k % 112;
+
+				if (!(($v[2 + ($bit >> 3)] >> ($bit & 7)) & 1)) {
+					continue;
+				}
+
+				// The middle column of an odd grid is not duplicated
+				foreach (array_unique([$col, $cols - 1 - $col]) as $c) {
+					$path .= sprintf('M%s %sh%sv%sh-%sz',
+						$n($padding + $c * $cw), $n($padding + $row * $ch),
+						$n($cw), $n($ch), $n($cw));
+				}
+			}
+		}
+
+		return sprintf(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
+			. '<rect width="%d" height="%d" fill="#f0f0f0"/>'
+			. '<path fill="hsl(%d,65%%,45%%)" d="%s"/></svg>',
+			$w, $h, $w, $h, $w, $h, $hue, $path
+		);
 	}
 
 	static public function beam(string $name, array $options = []): string

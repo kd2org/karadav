@@ -151,11 +151,17 @@ class Translate
 
 		if (is_null($locale)) {
 			$locale = self::$locale;
-			$locale_short = $locale ? substr($locale, strpos($locale, '_')) : null;
 		}
 
+		if (!$locale) {
+			return null;
+		}
+
+		$locale_short = substr($locale, strpos($locale, '_'));
+
 		// Already loaded
-		if (isset(self::$translations[$domain][$locale]) || isset(self::$translations[$domain][$locale_short])) {
+		if (isset(self::$translations[$domain][$locale])
+			|| isset(self::$translations[$domain][$locale_short])) {
 			return $domain;
 		}
 
@@ -208,7 +214,7 @@ class Translate
 			self::$translations[$domain][$locale] = self::parseGettextMOFile($mo . '.mo', true);
 		}
 		elseif ($po) {
-			self::$translations[$domain][$locale] = self::parseGettextPOFile($po . '.po', true);
+			self::$translations[$domain][$locale] = self::parseGettextPOFile($po . '.po');
 		}
 		else {
 			return null;
@@ -493,7 +499,9 @@ class Translate
 		$header = unpack('L1magic/L1version/L1count/L1o_msg/L1o_trn', $data);
 		extract($header);
 
-		if ((dechex($magic) != '950412de') || ($version != 0)) {
+		if (!isset($magic, $version, $o_msg, $o_trn, $count)
+			|| (dechex($magic) !== '950412de')
+			|| ($version != 0)) {
 			return null;
 		}
 
@@ -732,7 +740,7 @@ class Translate
 			'%A' => 'EEEE',	// A full textual representation of the day	Sunday through Saturday
 			'%b' => 'LLL',	// Abbreviated month name, based on the locale	Jan through Dec
 			'%B' => 'MMMM',	// Full month name, based on the locale	January through December
-			'%h' => 'MMM',	// Abbreviated month name, based on the locale (an alias of %b)	Jan through Dec
+			'%h' => 'LLL',	// Abbreviated month name, based on the locale (an alias of %b)	Jan through Dec
 		];
 
 		$intl_formatter = function (\DateTimeInterface $timestamp, string $format) use ($intl_formats, $locale) {
@@ -803,14 +811,12 @@ class Translate
 			// Week
 			'%U' => function ($timestamp) {
 				// Number of weeks between date and first Sunday of year
-				$day = new \DateTime(sprintf('%d-01 Sunday', $timestamp->format('Y')));
-				return sprintf('%02u', 1 + ($timestamp->format('z') - $day->format('z')) / 7);
+				return sprintf('%02u', intdiv((int) $timestamp->format('z') + 7 - (int) $timestamp->format('w'), 7));
 			},
 			'%V' => 'W',
 			'%W' => function ($timestamp) {
 				// Number of weeks between date and first Monday of year
-				$day = new \DateTime(sprintf('%d-01 Monday', $timestamp->format('Y')));
-				return sprintf('%02u', 1 + ($timestamp->format('z') - $day->format('z')) / 7);
+				return sprintf('%02u', intdiv((int) $timestamp->format('z') + 7 - ((int) $timestamp->format('w') + 6) % 7, 7));
 			},
 
 			// Month
@@ -822,7 +828,7 @@ class Translate
 			// Year
 			'%C' => function ($timestamp) {
 				// Century (-1): 19 for 20th century
-				return floor($timestamp->format('Y') / 100);
+				return sprintf('%02d', intdiv((int) $timestamp->format('Y'), 100));
 			},
 			'%g' => function ($timestamp) {
 				return substr($timestamp->format('o'), -2);
@@ -855,13 +861,17 @@ class Translate
 
 			// Time and Date Stamps
 			'%c' => $intl_formatter,
-			'%D' => 'm/d/Y',
+			'%D' => 'm/d/y',
 			'%F' => 'Y-m-d',
 			'%s' => 'U',
 			'%x' => $intl_formatter,
 		];
 
-		$out = preg_replace_callback('/(?<!%)%([_#-]?)([a-zA-Z])/', function ($match) use ($translation_table, $timestamp) {
+		$out = preg_replace_callback('/%%|%([_#-]?)([a-zA-Z])/', function ($match) use ($translation_table, $timestamp) {
+			if ($match[0] === '%%') {
+				return '%';
+			}
+
 			$prefix = $match[1];
 			$char = $match[2];
 			$pattern = '%'.$char;
@@ -934,7 +944,7 @@ class Translate
 				$date = strtotime($date);
 			}
 
-			if (strpos('DATE_', $format) === 0 && defined($format)) {
+			if (strpos($format, 'DATE_') === 0 && defined($format)) {
 				if (is_object($date)) {
 					return $date->format(constant($format));
 				}
@@ -944,6 +954,10 @@ class Translate
 			}
 
 			return \KD2\Translate::strftime($format, $date);
+		});
+
+		$tpl->register_modifier('t', function ($str) {
+			return Translate::gettext($str);
 		});
 
 		return $tpl->register_compile_function('KD2\Translate', [self::class, '_smartyerBlock']);

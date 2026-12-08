@@ -80,6 +80,12 @@ class WOPI
 	const PROP_OWNER_ID = self::NS . ':OwnerId';
 	const PROP_LAST_MODIFIED = 'DAV::getlastmodified';
 
+	// Custom WOPI date format, as Collabora doesn't support anything else
+	// **also the date has to be UTC**
+	// https://learn.microsoft.com/en-us/microsoft-365/cloud-storage-partner-program/rest/files/checkfileinfo/checkfileinfo-other
+	// Collabora only parsed correctly if the Z is present when there are microseconds
+	const DATE_ISO8601 = 'Y-m-d\TH:i:s.u\Z';
+
 	protected AbstractStorage $storage;
 	protected Server $server;
 
@@ -185,19 +191,25 @@ class WOPI
 
 				// Collabora doesn't use WOPI lock/unlock
 				// See https://sdk.collaboraonline.com/docs/How_to_integrate.html#further-differences-to-wopi
-				if ($collabora_timestamp
-					&& ($date = \DateTime::createFromFormat(\DateTime::ISO8601, $collabora_timestamp))
-					&& $lastmodified
-					&& $lastmodified instanceof \DateTime
-					&& $date->format('YmdHis') != $lastmodified->format('YmdHis'))
-				{
-					$this->server->log('WOPI: => 409 (Conflict, file was modified: client = %s, server = %s)',
-						$date->format('Y-m-d H:i:s'),
-						$lastmodified->format('Y-m-d H:i:s'));
-					http_response_code(409);
-					header('Content-Type: application/json', true);
-					echo '{"COOLStatusCode": 1010}';
-					return true;
+				if ($collabora_timestamp && $lastmodified && ($lastmodified instanceof \DateTimeInterface)) {
+					// Format should be UTC ISO8601, but we never know
+					$date = new \DateTime($collabora_timestamp, new \DateTimeZone('UTC'));
+					$lastmodified->setTimeZone(new \DateTimeZone('UTC'));
+
+					if ($date->format('YmdHis') != $lastmodified->format('YmdHis')) {
+						$this->server->log('WOPI: => 409 (Conflict, file was modified: client = %s, server = %s)',
+							$date->format('Y-m-d H:i:s'),
+							$lastmodified->format('Y-m-d H:i:s'));
+						http_response_code(409);
+						header('Content-Type: application/json', true);
+
+						echo json_encode([
+							'COOLStatusCode' => 1010,
+							'LastModifiedTime' => $lastmodified->format(self::DATE_ISO8601),
+						]);
+
+						return true;
+					}
 				}
 
 				$this->server->http_put($uri);
@@ -212,7 +224,9 @@ class WOPI
 					$lastmodified = $this->storage->propfind($uri, ['DAV::getlastmodified'], 0)[self::PROP_LAST_MODIFIED] ?? null;
 
 					if ($lastmodified && $lastmodified instanceof \DateTime) {
-						$return = ['LastModifiedTime' => $lastmodified->format(\DateTime::ISO8601)];
+						// Format should always be UTC
+						$lastmodified->setTimeZone(new \DateTimeZone('UTC'));
+						$return = ['LastModifiedTime' => $lastmodified->format(self::DATE_ISO8601)];
 					}
 				}
 			}
@@ -254,8 +268,11 @@ class WOPI
 		$size = $props['DAV::getcontentlength'] ?? null;
 		$readonly = (bool) $props[self::PROP_READ_ONLY];
 
-		if (isset($props[self::PROP_LAST_MODIFIED]) && $props[self::PROP_LAST_MODIFIED] instanceof \DateTimeInterface) {
-			$modified = $props[self::PROP_LAST_MODIFIED]->format(DATE_ISO8601);
+		if (isset($props[self::PROP_LAST_MODIFIED])
+			&& $props[self::PROP_LAST_MODIFIED] instanceof \DateTimeInterface) {
+			$modified = $props[self::PROP_LAST_MODIFIED];
+			$modified->setTimezone(new \DateTimeZone('UTC'));
+			$modified = $modified->format(self::DATE_ISO8601);
 		}
 
 		$user_id = $props[self::PROP_USER_ID] ?? 0;
@@ -273,6 +290,8 @@ class WOPI
 			'UserCanNotWriteRelative' => true, // This requires you to implement file name UI
 			'DisableAISettings'       => true, // WTF is this
 			'EnableRemoteAIContent'   => false, // WTF is this
+			'IsAdminUser'             => false,
+			'IsAnonymousUser'         => isset($props[self::PROP_OWNER_ID]) ? false : true,
 		];
 
 		if (isset($props[self::PROP_USER_AVATAR])) {

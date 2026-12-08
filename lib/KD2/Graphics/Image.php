@@ -877,7 +877,7 @@ class Image
 		}
 		catch (\ImagickException $e)
 		{
-			throw new \RuntimeException('Unable to open data string of length ' . strlen($data), false, $e);
+			throw new \UnexpectedValueException('Unable to open data string of length ' . strlen($data), false, $e);
 		}
 
 		$this->format = strtolower($this->pointer->getImageFormat());
@@ -1044,7 +1044,17 @@ class Image
 
 	protected function imagick_trim(float $fuzz)
 	{
-		$this->pointer->trimImage($fuzz);
+		try {
+			$this->pointer->trimImage($fuzz);
+		}
+		catch (\ImagickException $e) {
+			$code = $e->getCode();
+
+			// Error codes between 300 and 399 are warnings, ignore them
+			if ($code >= 400 || $code < 300) {
+				throw new \RuntimeException('Unable to trim image', 0, $e);
+			}
+		}
 	}
 
 	protected function imagick_reduce_colors(int $nb_colors)

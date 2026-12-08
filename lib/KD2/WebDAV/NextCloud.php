@@ -416,7 +416,7 @@ abstract class NextCloud
 		}
 
 		// This route is XML only
-		if ($route == 'shares') {
+		if ($route === 'shares') {
 			http_response_code(200);
 			header('Content-Type: text/xml; charset=utf-8', true);
 			echo '<?xml version="1.0"?>' . $this->xml($v);
@@ -520,7 +520,7 @@ abstract class NextCloud
 		$this->server->route($uri);
 	}
 
-	public function nc_status(): array
+	public function nc_status(string $uri): array
 	{
 		if (stristr($_SERVER['HTTP_USER_AGENT'] ?? '', 'owncloud')) {
 			$name = 'ownCloud';
@@ -545,7 +545,7 @@ abstract class NextCloud
 		];
 	}
 
-	public function nc_login_v2(): array
+	public function nc_login_v2(string $uri): array
 	{
 		$method = $_SERVER['REQUEST_METHOD'] ?? null;
 
@@ -562,7 +562,7 @@ abstract class NextCloud
 		];
 	}
 
-	public function nc_poll(): array
+	public function nc_poll(string $uri): array
 	{
 		$method = $_SERVER['REQUEST_METHOD'] ?? null;
 
@@ -590,12 +590,12 @@ abstract class NextCloud
 		];
 	}
 
-	public function nc_ping()
+	public function nc_ping(string $uri)
 	{
 		http_response_code(204);
 	}
 
-	public function nc_capabilities()
+	public function nc_capabilities(string $uri)
 	{
 		$v = explode('.', self::NC_VERSION);
 
@@ -629,7 +629,7 @@ abstract class NextCloud
 					'versioning' => false,
 				],
 				'files_sharing' => [
-					'api_enabled' => false,
+					'api_enabled' => ($this instanceof NextCloud\SharesInterface),
 					'group_sharing' => false,
 					'resharing' => false,
 					'sharebymail' => ['enabled' => false],
@@ -659,13 +659,13 @@ abstract class NextCloud
 		]);
 	}
 
-	public function nc_login_v1(): void
+	public function nc_login_v1(string $uri): void
 	{
 		http_response_code(303);
 		header('Location: ' . $this->getLoginURL(null));
 	}
 
-	public function nc_user(): array
+	public function nc_user(string $uri): array
 	{
 		$this->requireAuth();
 
@@ -689,22 +689,96 @@ abstract class NextCloud
 		]);
 	}
 
-	public function nc_shares(): array
+	/**
+	 * @see https://docs.nextcloud.com/server/stable/developer_manual/client_apis/OCS/ocs-share-api.html
+	 */
+	public function nc_shares(string $uri): array
+	{
+		if (!($this instanceof NextCloud\SharesInterface)) {
+			return $this->nc_ocs([]);
+		}
+
+		$method = $_SERVER['REQUEST_METHOD'] ?? null;
+
+		if ($method === 'POST') {
+			if (($_POST['shareType'] ?? '3') !== '3') {
+				throw new Exception('Invalid request: only shareType=3 (link) is supported', 400);
+			}
+
+			$params = (object) [
+				'path'        => null,
+				'permissions' => '1',
+				'expiry'      => null,
+				'password'    => null,
+			];
+
+			foreach ($params as $key => $value) {
+				if (isset($_POST[$key]) && is_string($_POST[$key])) {
+					$params->$key = $_POST[$key];
+				}
+			}
+
+			if (!isset($params->path)) {
+				throw new Exception('Invalid request: missing path parameter', 400);
+			}
+
+			if (isset($params->password)) {
+				$params->password = trim($params->password);
+			}
+
+			if (isset($params->expiry)) {
+				if (strlen($params->expiry) === 10) {
+					$params->expiry = \DateTime::createFromFormat('!Y-m-d', $params->expiry) ?: null;
+				}
+				else {
+					try {
+						$params->expiry = new \DateTime($params->expiry);
+					}
+					catch (\Exception $e) {
+						// Ignore invalid date formats
+					}
+				}
+			}
+
+			$permissions = [self::PERM_READ];
+
+			// 1 = read; 2 = update; 4 = create; 8 = delete; 16 = share; 31 = all
+			if ($params->permissions >= 2) {
+				$permissions[] = self::PERM_WRITE;
+			}
+
+			if ($params->permissions >= 4) {
+				$permissions[] = self::PERM_CREATE_FILES_DIRS;
+			}
+
+			if ($params->permissions >= 8) {
+				$permissions[] = self::PERM_DELETE;
+				$permissions[] = self::PERM_RENAME;
+			}
+
+			if ($params->permissions >= 16) {
+				$permissions[] = self::PERM_SHARE;
+			}
+
+			$url = $this->createShareLink($params->path, $permissions, $params->expiry, $params->password);
+			return $this->nc_ocs(compact('url'));
+		}
+		else {
+			throw new Exception('Not implemented yet', 501);
+		}
+	}
+
+	protected function nc_empty(string $uri): array
 	{
 		return $this->nc_ocs([]);
 	}
 
-	protected function nc_empty(): array
-	{
-		return $this->nc_ocs([]);
-	}
-
-	protected function nc_opencloud_graph(): string
+	protected function nc_opencloud_graph(string $uri): string
 	{
 		return '{"value":[]}';
 	}
 
-	protected function nc_direct_editing(): array
+	protected function nc_direct_editing(string $uri): array
 	{
 		return $this->nc_ocs([
 			'editors' => new \stdClass,
@@ -712,12 +786,12 @@ abstract class NextCloud
 		]);
 	}
 
-	protected function nc_avatar(): void
+	protected function nc_avatar(string $uri): void
 	{
 		throw new Exception('Not implemented', 404);
 	}
 
-	protected function nc_config(): array
+	protected function nc_config(string $uri): array
 	{
 		return $this->nc_ocs([
 			'contact' => '',
@@ -741,7 +815,7 @@ abstract class NextCloud
 		return sprintf('%s%s/%s/%s?h=%s', $this->root_url, trim(array_search('direct', self::ROUTES), '/'), $user, $uri, $hash);
 	}
 
-	protected function nc_direct_url(): array
+	protected function nc_direct_url(string $uri): array
 	{
 		$method = $_SERVER['REQUEST_METHOD'] ?? null;
 
@@ -862,7 +936,7 @@ abstract class NextCloud
 	 * File preview, new version, requires a file ID
 	 * @see https://help.nextcloud.com/t/getting-image-preview-with-android-library-or-via-webdav/75743/5
 	 */
-	protected function nc_preview_v2(): void
+	protected function nc_preview_v2(string $uri): void
 	{
 		http_response_code(404);
 	}
@@ -911,7 +985,7 @@ abstract class NextCloud
 	/**
 	 * Called when removing an account from Android app
 	 */
-	protected function nc_delete_app_password(): void
+	protected function nc_delete_app_password(string $uri): void
 	{
 		$method = $_SERVER['REQUEST_METHOD'] ?? null;
 
@@ -999,7 +1073,7 @@ abstract class NextCloud
 				$out .= '<d:response>' . PHP_EOL;
 				$chunk = '/' . $uri . '/' . $chunk;
 				$out .= sprintf('<d:href>%s</d:href>', htmlspecialchars($chunk, ENT_XML1)) . PHP_EOL;
-				$out .= '<d:propstat><d:prop><d:getcontenttype>application/octet-stream</d:getcontenttype><d:resoucetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>' . PHP_EOL;
+				$out .= '<d:propstat><d:prop><d:getcontenttype>application/octet-stream</d:getcontenttype><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>' . PHP_EOL;
 				$out .= '</d:response>' . PHP_EOL;
 			}
 
