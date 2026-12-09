@@ -532,14 +532,23 @@ class Translate
 	static public function named_sprintf(string $str, array $args): string
 	{
 		foreach ($args as $k => $v) {
-			$str = preg_replace('/%' . preg_quote($k, '/') . '(?=\s|[^\w\d_]|$)/', $v, $str);
+			$count = 0;
+			$str = preg_replace_callback(
+				'/%' . preg_quote($k, '/') . '(?=\s|[^\w\d_]|$)/',
+				// Make sure percent characters are escaped
+				fn() => str_replace('%', '%%', $v),
+				$str,
+				-1,
+				$count,
+			);
+
+			if ($count) {
+				// make sure argument is not reused for vsprintf
+				unset($args[$k]);
+			}
 		}
 
-		if (strpos($str, '%') !== false && count($args)) {
-			return vsprintf($str, $args);
-		}
-
-		return $str;
+		return vsprintf($str, $args);
 	}
 
 	/**

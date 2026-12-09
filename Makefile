@@ -6,7 +6,7 @@ INSTALL_USER=www-data
 deps: js-deps php-deps
 
 js-deps:
-	wget -O www/browser.min.js https://fossil.kd2.org/webdav-manager/doc/dev/browser.min.js
+	curl -s https://fossil.kd2.org/webdav-manager/doc/dev/browser.min.js > www/browser.min.js
 
 php-deps:
 	for i in $$(find lib/KD2 -type f | sort); do \

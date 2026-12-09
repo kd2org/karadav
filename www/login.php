@@ -25,7 +25,7 @@ if (!empty($_POST['login']) && !empty($_POST['password']) && csrf_check()) {
 			$error = -1;
 		}
 		else {
-			$url = './';
+			$url = './app.php?app=files';
 		}
 
 		if ($url) {

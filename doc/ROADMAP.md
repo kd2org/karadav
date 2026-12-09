@@ -4,7 +4,7 @@ Patches are welcome!
 
 ## What I'm interested in implementing
 
-* Localization: allow to translate UI
+* Web UI: ability to list and delete share links
 * Probably: Web files UI: navigate between images when previewing a picture (+ keyboard shortcuts)
 * Probably: Web files UI: shift + click to select multiples files
 * More integrated apps (eg. Fluxie, my own feed reader)
@@ -15,11 +15,6 @@ Patches are welcome!
 	* [Mercurial revlog](https://www.mercurial-scm.org/wiki/Revlog)
 	* [Eric Sink on SCM versioning](https://ericsink.com/scm/scm_repositories.html)
 * Maybe: document thumbnails (using Collabora API)
-
-Would be nice but haven't found a lightweight solution yet:
-
-* better markdown editor / preview
-* better text/code editor, eg. https://github.com/WebCoder49/code-input
 
 ## What I'm not interested in currently
 

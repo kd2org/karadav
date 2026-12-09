@@ -9,13 +9,13 @@
 <dl>
 	<dd>
 		<h3>
-			{{%quota_percent used, %quota_free free} quota_percent=$percent quota_free=$quota.free|format_mbytes}
+			{{%percent used, %free free} percent=$percent free=$quota.free|format_mbytes}
 		</h3>
 	</dd>
 	<dd><progress max="{$quota.total}" value="{$quota.used}"></progress>
-	<dd>{{Used %quota_used out of a total of %quota_total} quota_used=$quota.used|format_mbytes quota_total=$quota.total|format_mbytes}</dd>
+	<dd>{{Used %used out of a total of %total} used=$quota.used|format_mbytes total=$quota.total|format_mbytes}</dd>
 	<dd>
-		{{Trash: %quota_trash} quota_trash=$quota.trash|format_mbytes}
+		{{Trash: %used} used=$quota.trash|format_mbytes}
 		{if $quota.trash}
 			<br /><a href="?empty_trash" class="btn sm">{{Empty trash now}}</a>
 		{/if}

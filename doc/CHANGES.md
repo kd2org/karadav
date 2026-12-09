@@ -1,3 +1,7 @@
+## Upcoming
+
+* Add French translation
+
 ## 0.8.0 - December 8, 2026
 
 * Add support for sharing files and directories
