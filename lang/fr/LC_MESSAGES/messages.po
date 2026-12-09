@@ -1,0 +1,297 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 13:32+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid ""
+"You cannot remove yourself from admins, ask another admin to do it for you."
+msgstr ""
+"Vous ne pouvez pas vous retirer des admins., demandez à un⋅e autre admin. de "
+"le faire pour vous."
+
+msgid "You cannot delete your own account, ask another admin to do it for you."
+msgstr ""
+"Vous ne pouvez pas supprimer votre compte, demandez à un⋅e autre admin. de "
+"le faire pour vous."
+
+msgid "Login is empty"
+msgstr "L'identifiant est vide"
+
+msgid "Password is empty"
+msgstr "Le mot de passe est vide"
+
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+#. #13
+#. #17
+#. #20
+#. #21
+#. #21
+#. #21
+#. #21
+#. #22
+#. #22
+#. #22
+msgid "My files"
+msgstr "Mes fichiers"
+
+msgid "Temporary error, please re-submit the form"
+msgstr "Erreur temporaire, merci de renvoyer le formulaire"
+
+msgid "Edit user"
+msgstr "Modifier le compte"
+
+msgid "Login"
+msgstr "Identifiant"
+
+msgid "Password"
+msgstr "Mot de passe"
+
+msgid "(Leave empty if you don't want to change the password.)"
+msgstr "(Laisser vide pour ne pas modifier le mot de passe.)"
+
+msgid "Status"
+msgstr "Statut"
+
+msgid "Admin"
+msgstr "Admin."
+
+msgid "Quota"
+msgstr "Quota"
+
+msgid "(in MB)"
+msgstr "(en Mo)"
+
+msgid "Set to 0 to disable upload."
+msgstr "Indiquer 0 pour empêcher le téléversement de fichiers."
+
+msgid "Use -1 to allow using all the available space on disk."
+msgstr "Indiquer -1 pour utiliser tout l'espace disponible sur le disque."
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Users"
+msgstr "Comptes"
+
+msgid "Create new user"
+msgstr "Créer un nouveau compte"
+
+msgid "User"
+msgstr "Compte"
+
+msgid "Group"
+msgstr "Groupe"
+
+msgid "%used used out of %total"
+msgstr "%used utilisé sur %total"
+
+msgid "Edit"
+msgstr "Modifier"
+
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid ""
+"You are logged in, you can close this window or tab and go back to the app."
+msgstr ""
+"Vous êtes connecté, vous pouvez fermer cette fenêtre et retourner à "
+"l'application."
+
+msgid "Invalid login or password"
+msgstr "Erreur d'identifiant ou de mot de passe"
+
+msgid "You have been logged out"
+msgstr "Vous avez été déconnecté"
+
+msgid "An external application wants to access your data."
+msgstr "Une application externe veut accéder à vos données."
+
+msgid "Please login to continue and allow access."
+msgstr "Connectez-vous pour continuer et autoriser cet accès."
+
+msgid "Sign in"
+msgstr "Se connecter"
+
+msgid "Stay logged in"
+msgstr "Rester connecté"
+
+msgid "Only check on private devices, avoid on public computers"
+msgstr ""
+"Ne cocher que sur un appareil privé, à éviter sur les ordinateurs publics"
+
+msgid "Connect me"
+msgstr "Me connecter"
+
+msgid "Go to content"
+msgstr "Aller au contenu"
+
+msgid "Go to navigation"
+msgstr "Aller à la navigation"
+
+msgid "My account"
+msgstr "Mon compte"
+
+msgid "Logout"
+msgstr "Déconnexion"
+
+msgid "Delete user"
+msgstr "Supprimer le compte"
+
+msgid "Do you want to delete the user \"%name\" and all their files?"
+msgstr "Voulez-vous supprimer le compte \"%name\" et tous ses fichiers ?"
+
+msgid "Yes, delete"
+msgstr "Oui, supprimer"
+
+msgid "Create a new user"
+msgstr "Créer un nouveau compte"
+
+msgid "Create"
+msgstr "Créer"
+
+msgid "Empty trash now"
+msgstr "Vider la corbeille"
+
+#, php-format
+msgid "This login already exists: %s"
+msgstr "Cet identifiant existe déjà : %s"
+
+#, php-format
+msgid "Password must have at least %d characters"
+msgstr "Le mot de passe doit comporter au moins %d caractères"
+
+msgid "Manage users"
+msgstr "Gérer les comptes"
+
+msgid "Powered by"
+msgstr "Propulsé par"
+
+#, php-format
+msgid "Hello, %user!"
+msgstr "Salut à toi, camarade %user !"
+
+msgctxt "tera-bytes"
+msgid "TB"
+msgstr "To"
+
+msgctxt "giga-bytes"
+msgid "GB"
+msgstr "Go"
+
+msgctxt "mega-bytes"
+msgid "MB"
+msgstr "Mo"
+
+msgid "%quota_percent used, %quota_free free"
+msgstr "%quota_percent utilisé, %quota_free disponibles"
+
+msgid "Used %quota_used out of a total of %quota_total"
+msgstr "Vous avez utilisé %quota_used sur un total de %quota_total"
+
+msgid "Trash: %quota_trash"
+msgstr "Corbeille : %quota_trash"
+
+msgid "WebDAV URL"
+msgstr "Adresse URL WebDAV"
+
+msgid "NextCloud URL"
+msgstr "Adresse URL NextCloud"
+
+msgid ""
+"Use this URL to setup a NextCloud or ownCloud client to access your files."
+msgstr ""
+"Utilisez cette adresse pour configurer une appli NextCloud ou ownCloud pour "
+"accéder à vos fichiers."

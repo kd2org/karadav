@@ -1,0 +1,198 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 13:32+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "tera-bytes"
+msgid "TB"
+msgstr ""
+
+msgctxt "giga-bytes"
+msgid "GB"
+msgstr ""
+
+msgctxt "mega-bytes"
+msgid "MB"
+msgstr ""
+
+msgid ""
+"You cannot remove yourself from admins, ask another admin to do it for you."
+msgstr ""
+
+msgid "You cannot delete your own account, ask another admin to do it for you."
+msgstr ""
+
+msgid "Login is empty"
+msgstr ""
+
+msgid "Password is empty"
+msgstr ""
+
+msgid "My files"
+msgstr ""
+
+msgid "Temporary error, please re-submit the form"
+msgstr ""
+
+msgid "Manage users"
+msgstr ""
+
+msgid "Create new user"
+msgstr ""
+
+msgid "User"
+msgstr ""
+
+msgid "Quota"
+msgstr ""
+
+msgid "Group"
+msgstr ""
+
+msgid "%used used out of %total"
+msgstr ""
+
+msgid "Admin"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Go to content"
+msgstr ""
+
+msgid "Go to navigation"
+msgstr ""
+
+msgid "Users"
+msgstr ""
+
+msgid "My account"
+msgstr ""
+
+msgid "Logout"
+msgstr ""
+
+msgid "Login"
+msgstr ""
+
+msgid "Powered by"
+msgstr ""
+
+msgid "Edit user"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "(Leave empty if you don't want to change the password.)"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "(in MB)"
+msgstr ""
+
+msgid "Set to 0 to disable upload."
+msgstr ""
+
+msgid "Use -1 to allow using all the available space on disk."
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Delete user"
+msgstr ""
+
+msgid "Do you want to delete the user \"%name\" and all their files?"
+msgstr ""
+
+msgid "Yes, delete"
+msgstr ""
+
+#, php-format
+msgid "Hello, %user!"
+msgstr ""
+
+msgid "%quota_percent used, %quota_free free"
+msgstr ""
+
+msgid "Used %quota_used out of a total of %quota_total"
+msgstr ""
+
+msgid "Trash: %quota_trash"
+msgstr ""
+
+msgid "Empty trash now"
+msgstr ""
+
+msgid "WebDAV URL"
+msgstr ""
+
+msgid "NextCloud URL"
+msgstr ""
+
+msgid ""
+"Use this URL to setup a NextCloud or ownCloud client to access your files."
+msgstr ""
+
+msgid ""
+"You are logged in, you can close this window or tab and go back to the app."
+msgstr ""
+
+msgid "Invalid login or password"
+msgstr ""
+
+msgid "You have been logged out"
+msgstr ""
+
+msgid "An external application wants to access your data."
+msgstr ""
+
+msgid "Please login to continue and allow access."
+msgstr ""
+
+msgid "Sign in"
+msgstr ""
+
+msgid "Stay logged in"
+msgstr ""
+
+msgid "Only check on private devices, avoid on public computers"
+msgstr ""
+
+msgid "Connect me"
+msgstr ""
+
+msgid "Create a new user"
+msgstr ""
+
+msgid "Create"
+msgstr ""
+
+#, php-format
+msgid "This login already exists: %s"
+msgstr ""
+
+#, php-format
+msgid "Password must have at least %d characters"
+msgstr ""

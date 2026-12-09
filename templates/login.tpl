@@ -7,7 +7,7 @@
 	{if $error}
 		<p class="error">{{Invalid login or password}}</p>
 	{elseif $_GET.logout}
-		<p class="info">{{You have logged out}}</p>
+		<p class="info">{{You have been logged out}}</p>
 	{/if}
 
 	<form method="post" action="">
@@ -15,7 +15,7 @@
 	{if $app_login !== null}
 		<input type="hidden" name="nc" value="{$app_login}" />
 		<p class="info">
-			<strong>{{An external application is trying to access your data.}}</strong><br />
+			<strong>{{An external application wants to access your data.}}</strong><br />
 			{{Please login to continue and allow access.}}
 		</p>
 	{/if}

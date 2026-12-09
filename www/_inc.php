@@ -5,7 +5,6 @@ namespace KaraDAV;
 use function KD2\_;
 use KD2\ErrorManager;
 use KD2\Translate;
-use KD2\Smartyer;
 
 require_once __DIR__ . '/../init.php';
 
@@ -20,37 +19,7 @@ if (!$logged_user
 	exit;
 }
 
-$tpl = new Smartyer;
-$tpl->setTemplatesDir(ROOT . '/templates');
-$tpl->setCompiledDir(CACHE_PATH . '/compiled');
-
-$tpl->assign('www_url', WWW_URL);
-$tpl->assign('logo_url', LOGO_URL);
-$tpl->assign('apps', EXTERNAL_APPS);
 $tpl->assign(compact('logged_user', 'users'));
-
-$tpl->register_function('form_csrf', function (): string {
-	$expire = time() + 1800;
-	$random = random_bytes(10);
-	$action = $_SERVER['REQUEST_URI'];
-	$token = hash_hmac('sha256', $expire . $random . $action, STORAGE_PATH . session_id());
-
-	return sprintf('<input type="hidden" name="_c_" value="%s:%s:%s" />', $token, base64_encode($random), $expire);
-});
-
-$tpl->register_modifier('format_mbytes', function ($bytes, string $unit = 'B'): string {
-	if ($bytes >= 1000 * 1000) {
-		return round($bytes / 1000 / 1000, 1) . ' T' . $unit;
-	}
-	elseif ($bytes >= 1000) {
-		return round($bytes / 1000, 1) . ' G' . $unit;
-	}
-	else {
-		return $bytes . ' M' . $unit;
-	}
-});
-
-$tpl->assign('form_error' , null);
 
 function form_exec_if($condition, callable $fn, ?string $redirect = null): void
 {
@@ -81,11 +50,6 @@ function form_exec_if($condition, callable $fn, ?string $redirect = null): void
     }
 }
 
-
-Translate::extendSmartyer($tpl);
-Translate::setLocale('en_NZ');
-
-
 function csrf_check(): bool
 {
 	if (empty($_POST['_c_'])) {
@@ -106,3 +70,6 @@ function csrf_check(): bool
 
 	return hash_equals($token, $verify);
 }
+
+Translate::setLocale(Translate::getHttpLang());
+Translate::setLocale('fr');

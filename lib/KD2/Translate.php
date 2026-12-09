@@ -188,14 +188,22 @@ class Translate
 			return $domain;
 		}
 
-		$paths = [
-			$dir . DIRECTORY_SEPARATOR . $locale,
-			$dir . DIRECTORY_SEPARATOR . $locale_short,
-			$dir . DIRECTORY_SEPARATOR . $locale . DIRECTORY_SEPARATOR . $domain,
-			$dir . DIRECTORY_SEPARATOR . $locale . DIRECTORY_SEPARATOR . 'LC_MESSAGES' . DIRECTORY_SEPARATOR . $domain,
-			$dir . DIRECTORY_SEPARATOR . $locale_short . DIRECTORY_SEPARATOR . $domain,
-			$dir . DIRECTORY_SEPARATOR . $locale_short . DIRECTORY_SEPARATOR . 'LC_MESSAGES' . DIRECTORY_SEPARATOR . $domain,
-		];
+		if ($domain === '*') {
+			$paths = [
+				$dir . DIRECTORY_SEPARATOR . $locale,
+				$dir . DIRECTORY_SEPARATOR . $locale_short,
+				$dir . DIRECTORY_SEPARATOR . $locale . DIRECTORY_SEPARATOR . 'LC_MESSAGES/messages',
+				$dir . DIRECTORY_SEPARATOR . $locale_short . DIRECTORY_SEPARATOR . 'LC_MESSAGES/messages',
+			];
+		}
+		else {
+			$paths = [
+				$dir . DIRECTORY_SEPARATOR . $locale . DIRECTORY_SEPARATOR . $domain,
+				$dir . DIRECTORY_SEPARATOR . $locale . DIRECTORY_SEPARATOR . 'LC_MESSAGES' . DIRECTORY_SEPARATOR . $domain,
+				$dir . DIRECTORY_SEPARATOR . $locale_short . DIRECTORY_SEPARATOR . $domain,
+				$dir . DIRECTORY_SEPARATOR . $locale_short . DIRECTORY_SEPARATOR . 'LC_MESSAGES' . DIRECTORY_SEPARATOR . $domain,
+			];
+		}
 
 		$po = $mo = null;
 
@@ -250,6 +258,58 @@ class Translate
 		$locale = is_null($locale) ? self::$locale : $locale;
 		self::_loadTranslations($domain, $locale);
 		return self::$translations[$domain][$locale];
+	}
+
+	static public function extractStrings(string $path, string $domain = '*', ?Smartyer $tpl = null): void
+	{
+		$lc_path = self::$domains[$domain] ?? null;
+
+		if (!$lc_path) {
+			throw new \InvalidArgumentException(sprintf('Unknown domain "%s", did you use Translate::registerDomain method?', $domain));
+		}
+
+		$lc_path = realpath($lc_path);
+		$path = realpath($path);
+
+		if (null !== $tpl) {
+			$tpl->precompileAll();
+		}
+
+		$langs = glob($lc_path . '/*', GLOB_ONLYDIR);
+
+		foreach ($langs as $lang) {
+			@mkdir($lang . '/LC_MESSAGES', fileperms($path), true);
+
+			$cmd = sprintf(
+				'find %s -iname "*.php*" -type f | xargs xgettext \
+					--from-code=UTF-8 -p %s/LC_MESSAGES -L PHP \
+					-j --no-location \
+					-k"Translate::gettext:1,2,5c" \
+					-k"string:1,4c" -k"plural:1,2,6c" \
+					-k"pgettext:1c,2" -k"dpgettext:2c,3" -k"dcpgettext:2c,3" \
+					-k"npgettext:1c,2,3" -k"dnpgettext:2c,3,4" -k"dcnpgettext:2c,3,4"',
+				escapeshellarg($path),
+				escapeshellarg($lang)
+			);
+			passthru($cmd);
+		}
+	}
+
+	static public function compileGettextFiles()
+	{
+		foreach (self::$domains as $path) {
+			$path = realpath($path);
+
+			$files = glob($path . '/*/LC_MESSAGES/*.po');
+
+			foreach ($files as $file) {
+				passthru(sprintf(
+					'msgfmt -o %s %s',
+					escapeshellarg(str_replace('.po', '.mo', $file)),
+					escapeshellarg($file)
+				));
+			}
+		}
 	}
 
 	/**

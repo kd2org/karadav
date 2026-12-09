@@ -208,7 +208,7 @@ class User
 			unset($data->password);
 		}
 		elseif (isset($data->password)) {
-			$this->assert(strlen($data->password) >= 10, _('Password must have at least 10 characters'));
+			$this->assert(strlen($data->password) >= 10, sprintf(_('Password must have at least %d characters'), 10));
 			$data->password = password_hash(trim($data->password), \PASSWORD_DEFAULT);
 		}
 

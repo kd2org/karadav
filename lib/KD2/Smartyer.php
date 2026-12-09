@@ -200,6 +200,11 @@ class Smartyer
 		$this->compiled_dir = $path;
 	}
 
+	public function getCompiledDir(): ?string
+	{
+		return $this->compiled_dir;
+	}
+
 	/**
 	 * Sets the default path containing all templates
 	 */
@@ -216,6 +221,11 @@ class Smartyer
 		}
 
 		$this->templates_dir = $path;
+	}
+
+	public function getTemplatesDir(): ?string
+	{
+		return $this->templates_dir;
 	}
 
 	/**
@@ -291,6 +301,35 @@ class Smartyer
 		return true;
 	}
 
+	protected function _setTemplatePath(): void
+	{
+		if (isset($this->template) && !isset($this->template_path)) {
+			// Don't prepend templates_dir for phar and absolute paths
+			if (!$this->_isPathRelative($this->template)) {
+				$this->template_path = $this->template;
+			}
+			else {
+				$this->template_path = $this->templates_dir . DIRECTORY_SEPARATOR . $this->template;
+			}
+
+			if (!is_file($this->template_path) || !is_readable($this->template_path)) {
+				throw new \RuntimeException('Template file doesn\'t exist or is not readable: ' . $this->template_path);
+			}
+		}
+
+		if (!isset($this->compiled_template_path)) {
+			if (!isset($this->template_path)) {
+				// Anonymous templates
+				$hash = sha1($this->source . $this->namespace);
+			}
+			else {
+				$hash = sha1($this->template_path . $this->namespace);
+			}
+
+			$this->compiled_template_path = $this->compiled_dir . DIRECTORY_SEPARATOR . $hash . '.tpl.php';
+		}
+	}
+
 	/**
 	 * Fetch the current template and returns the result it as a string,
 	 * or fetch a new template if $template is supplied
@@ -309,38 +348,13 @@ class Smartyer
 			throw new \LogicException('Compile dir not set: call ' . __CLASS__ . '->setCompiledDir() first');
 		}
 
-		if (isset($this->template)) {
-			// Don't prepend templates_dir for phar and absolute paths
-			if (!$this->_isPathRelative($this->template)) {
-				$this->template_path = $this->template;
-			}
-			else {
-				$this->template_path = $this->templates_dir . DIRECTORY_SEPARATOR . $this->template;
-			}
-		}
+		$this->_setTemplatePath();
 
-		if (isset($this->template_path) && (!is_file($this->template_path) || !is_readable($this->template_path))) {
-			throw new \RuntimeException('Template file doesn\'t exist or is not readable: ' . $this->template_path);
-		}
+		$time = @filemtime($this->compiled_template_path);
 
-		if (!isset($this->compiled_template_path)) {
-			if (!isset($this->template_path)) {
-				// Anonymous templates
-				$hash = sha1($this->source . $this->namespace);
-			}
-			else {
-				$hash = sha1($this->template_path . $this->namespace);
-			}
-
-			$this->compiled_template_path = $this->compiled_dir . DIRECTORY_SEPARATOR . $hash . '.tpl.php';
-
-			$time = @filemtime($this->compiled_template_path);
-		}
-		else {
-			$time = null;
-		}
-
-		if (!$time || (!is_null($this->template_path) && filemtime($this->template_path) > $time)) {
+		// Re-compile if template doesn't exist, or if template file has changed
+		if (!$time
+			|| (isset($this->template_path) && filemtime($this->template_path) > $time)) {
 			return $this->compile();
 		}
 
@@ -354,35 +368,40 @@ class Smartyer
 	}
 
 	/**
-	 * Precompiles all templates, without any execution (so no error, unless invalid template syntax)
+	 * Precompiles all templates in a directory (recursive),
+	 * without any execution (so no error, unless invalid template syntax)
 	 */
-	static public function precompileAll(string $templates_dir): void
+	public function precompileAll(?string $path = null): void
 	{
-		if (!is_dir($templates_dir))
-		{
-			throw new \RuntimeException('The template directory specified is not a directory: ' . $templates_dir);
+		$path ??= $this->templates_dir;
+
+		if (!is_dir($path)) {
+			throw new \RuntimeException('The template directory specified is not a directory: ' . $path);
 		}
 
-		$dir = dir($templates_dir);
+		if (!$this->compiled_dir) {
+			throw new \LogicException('Cannot precompile if compiled_dir is not set');
+		}
+
+		$dir = dir($path);
 
 		// Compile all templates
-		while ($file = $dir->read())
-		{
-			if ($file[0] === '.')
-			{
+		while ($file = $dir->read()) {
+			if ($file[0] === '.') {
 				continue;
 			}
 
-			$file_path = $templates_dir . DIRECTORY_SEPARATOR . $file;
+			$file_path = $path . DIRECTORY_SEPARATOR . $file;
 
-			if (is_dir($file_path))
-			{
-				self::precompileAll($file_path);
+			if (is_dir($file_path)) {
+				$this->precompileAll($file_path);
 			}
-
-			$tpl = new Smartyer(substr($file_path, strpos($file_path, $templates_dir)));
-			$tpl->compile();
+			else {
+				(new self($file_path, $this))->compile(false);
+			}
 		}
+
+		$dir->close();
 	}
 
 	/**
@@ -535,11 +554,12 @@ class Smartyer
 	/**
 	 * Compiles the current template to PHP code
 	 */
-	protected function compile(): string
+	protected function compile(bool $run = true): ?string
 	{
 		$code = $this->source;
 
 		if (!isset($code)) {
+			$this->_setTemplatePath();
 			$code = file_get_contents($this->template_path) ?: null;
 		}
 
@@ -577,41 +597,43 @@ class Smartyer
 		// Write to temporary file
 		file_put_contents($tmp_file, $compiled);
 
-		$out = false;
+		$out = null;
 
-		// We can catch most errors in the first run
-		try {
-			// Extract variables in a function so our variables stay separate
-			$run = function (string $tmp_file) {
-				extract($this->variables, EXTR_REFS | EXTR_SKIP);
+		if ($run) {
+			// We can catch most errors in the first run
+			try {
+				// Extract variables in a function so our variables stay separate
+				$run = function (string $tmp_file) {
+					extract($this->variables, EXTR_REFS | EXTR_SKIP);
 
-				ob_start();
+					ob_start();
 
-				include $tmp_file;
+					include $tmp_file;
 
-				return ob_get_clean();
-			};
+					return ob_get_clean();
+				};
 
-			$out = $run($tmp_file);
-		}
-		catch (Exception $e) {
-			ob_end_clean();
-
-			if ($e instanceof Smartyer_Exception
-				|| $e->getFile() !== $tmp_file) {
-				throw $e;
+				$out = $run($tmp_file);
 			}
+			catch (Exception $e) {
+				ob_end_clean();
 
-			// Finding the original template line number
-			$compiled = explode("\n", $compiled);
-			$compiled = array_slice($compiled, $e->getLine()-1);
-			$compiled = implode("\n", $compiled);
+				if ($e instanceof Smartyer_Exception
+					|| $e->getFile() !== $tmp_file) {
+					throw $e;
+				}
 
-			if (preg_match('!//#(\d+)\?>!', $compiled, $match)) {
-				$this->parseError($match[1], $e->getMessage(), $e);
-			}
-			else {
-				throw $e;
+				// Finding the original template line number
+				$compiled = explode("\n", $compiled);
+				$compiled = array_slice($compiled, $e->getLine()-1);
+				$compiled = implode("\n", $compiled);
+
+				if (preg_match('!//#(\d+)\?>!', $compiled, $match)) {
+					$this->parseError($match[1], $e->getMessage(), $e);
+				}
+				else {
+					throw $e;
+				}
 			}
 		}
 

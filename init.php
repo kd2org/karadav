@@ -3,7 +3,10 @@
 namespace KaraDAV;
 
 use KD2\ErrorManager;
+use KD2\Smartyer;
 use KD2\Translate;
+
+use function KD2\{pgettext};
 
 require __DIR__ . '/lib/KD2/ErrorManager.php';
 
@@ -17,7 +20,13 @@ const ROOT = __DIR__;
 
 spl_autoload_register(function ($class) {
     $class = str_replace('\\', '/', $class);
-    require_once ROOT . '/lib/' . $class . '.php';
+    $path = ROOT . '/lib/' . $class . '.php';
+
+    if (!file_exists($path)) {
+    	throw new \LogicException('Cannot load class: ' . $path);
+    }
+
+    require_once $path;
 });
 
 ErrorManager::setLogFile(ROOT . '/error.log');
@@ -122,14 +131,15 @@ if (!defined('KaraDAV\SECRET_KEY')) {
 }
 
 if (!defined('KaraDAV\WWW_URL')) {
-	$https = (!empty($_SERVER['HTTPS']) || $_SERVER['SERVER_PORT'] == 443) ? 's' : '';
-	$name = $_SERVER['SERVER_NAME'];
+	$port = $_SERVER['SERVER_PORT'] ?? null;
+	$https = (!empty($_SERVER['HTTPS']) || $port == 443) ? 's' : '';
+	$name = $_SERVER['SERVER_NAME'] ?? 'localhost';
 
 	if ($name === '0.0.0.0') {
 		$name = 'localhost';
 	}
 
-	$port = !in_array($_SERVER['SERVER_PORT'], [80, 443]) ? ':' . $_SERVER['SERVER_PORT'] : '';
+	$port = !in_array($port, [80, 443]) ? ':' . $port : '';
 	$root = '/';
 
 	define('KaraDAV\WWW_URL', sprintf('http%s://%s%s%s', $https, $name, $port, $root));
@@ -210,3 +220,40 @@ if (LOG_FILE && isset($_SERVER['REMOTE_ADDR'])) {
 		http_log("ROUTER: <= Request body:\n%s", file_get_contents('php://input'));
 	}
 }
+
+$tpl = new Smartyer;
+$tpl->setTemplatesDir(ROOT . '/templates');
+$tpl->setCompiledDir(CACHE_PATH . '/compiled');
+
+$tpl->assign('www_url', WWW_URL);
+$tpl->assign('logo_url', LOGO_URL);
+$tpl->assign('apps', EXTERNAL_APPS);
+$tpl->assign('users', null);
+$tpl->assign('logged_user', null);
+
+$tpl->register_function('form_csrf', function (): string {
+	$expire = time() + 1800;
+	$random = random_bytes(10);
+	$action = $_SERVER['REQUEST_URI'] ?? '';
+	$token = hash_hmac('sha256', $expire . $random . $action, STORAGE_PATH . session_id());
+
+	return sprintf('<input type="hidden" name="_c_" value="%s:%s:%s" />', $token, base64_encode($random), $expire);
+});
+
+$tpl->register_modifier('format_mbytes', function ($bytes): string {
+	if ($bytes >= 1000 * 1000) {
+		return round($bytes / 1000 / 1000, 1) . ' ' . pgettext('tera-bytes', 'TB');
+	}
+	elseif ($bytes >= 1000) {
+		return round($bytes / 1000, 1) . ' ' . pgettext('giga-bytes', 'GB');
+	}
+	else {
+		return $bytes . ' ' . pgettext('mega-bytes', 'MB');
+	}
+});
+
+$tpl->assign('form_error' , null);
+
+Translate::extendSmartyer($tpl);
+Translate::setLocale('en_NZ');
+Translate::registerDomain('*', __DIR__ . '/lang');

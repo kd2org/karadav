@@ -1,3 +1,4 @@
+.PHONY: lang php-deps deps js-deps install server
 KD2FW_URL=https://fossil.kd2.org/kd2fw/doc/trunk/src/
 INSTALL_PATH=/var/lib/karadav
 INSTALL_USER=www-data
@@ -23,3 +24,5 @@ install: deps
 	cp config.dist.php ${INSTALL_PATH}/config.local.php
 	chown -R ${INSTALL_USER}:${INSTALL_USER} ${INSTALL_PATH}
 
+lang:
+	php -r 'require "init.php"; \KD2\Translate::extractStrings(__DIR__, "*", $$tpl); \KD2\Translate::compileGettextFiles();'
