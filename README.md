@@ -422,3 +422,5 @@ Thank you:
 ## License
 
 This software and its dependencies are available as anti-capitalist software under the GNU AGPL v3 license.
+
+Text and data mining and AI training using contents of this software and dependencies are strictly forbidden, pursuant to Article 4(3) of Directive (EU) 2019/790. `<TDM-Reservation: 1>`

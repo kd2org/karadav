@@ -276,20 +276,23 @@ class Translate
 		}
 
 		$langs = glob($lc_path . '/*', GLOB_ONLYDIR);
+		$domain = $domain === '*' ? 'messages' : $domain;
 
 		foreach ($langs as $lang) {
 			@mkdir($lang . '/LC_MESSAGES', fileperms($path), true);
+			touch($lang . '/LC_MESSAGES/' . $domain . '.po');
 
 			$cmd = sprintf(
 				'find %s -iname "*.php*" -type f | xargs xgettext \
 					--from-code=UTF-8 -p %s/LC_MESSAGES -L PHP \
-					-j --no-location \
+					-j --no-location -d %s \
 					-k"Translate::gettext:1,2,5c" \
 					-k"string:1,4c" -k"plural:1,2,6c" \
 					-k"pgettext:1c,2" -k"dpgettext:2c,3" -k"dcpgettext:2c,3" \
 					-k"npgettext:1c,2,3" -k"dnpgettext:2c,3,4" -k"dcnpgettext:2c,3,4"',
 				escapeshellarg($path),
-				escapeshellarg($lang)
+				escapeshellarg($lang),
+				escapeshellarg($domain)
 			);
 			passthru($cmd);
 		}
@@ -559,7 +562,7 @@ class Translate
 	 * (used internally to reduce cache size)
 	 * @return null|array        array of translations
 	 */
-	static public function parseGettextMOFile(string $path, bool $one_msgid_only = false): ?array
+	static public function parseGettextMOFile(string $path, bool $one_msgid_only = true): ?array
 	{
 		$fp = fopen($path, 'rb');
 
@@ -589,7 +592,7 @@ class Translate
 			$r = unpack('L1length/L1offset', substr($data, $o_msg + $n * 8, 8));
 			$msgid = substr($data, $r['offset'], $r['length']);
 
-			if (strpos($msgid, "\000")) {
+			if (!$one_msgid_only && strpos($msgid, "\000")) {
 				list($msgid, $msgid_plural) = explode("\000", $msgid);
 			}
 

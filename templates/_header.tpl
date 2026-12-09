@@ -6,6 +6,7 @@
 	<title>{$title}</title>
 	<link rel="stylesheet" type="text/css" href="{$www_url}ui.css?2025" />
 	<link rel="icon" type="image/svg+xml" href="{$www_url}logo.svg" />
+	<meta name="tdm-reservation" content="1" /><!-- Against AI mining -->
 </head>
 <body>
 <nav id="skip">
