@@ -71,5 +71,5 @@ function csrf_check(): bool
 	return hash_equals($token, $verify);
 }
 
-Translate::setLocale(Translate::getHttpLang());
-Translate::setLocale('fr');
+Translate::setLocale(Translate::getHttpLang() ?? 'en');
+
