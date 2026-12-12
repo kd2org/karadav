@@ -1,5 +1,6 @@
 ## Upcoming
 
+* Fix LDAP login (thanks @Oniricorpe)
 * Add French translation
 
 ## 0.8.0 - December 8, 2026
