@@ -1022,7 +1022,7 @@ class Storage extends AbstractStorage implements TrashInterface
 			return true;
 		}
 
-		if (substr($value_in_bytes, 0, -6) > $max_in_mb) {
+		if (substr((string) $value_in_bytes, 0, -6) > $max_in_mb) {
 			return true;
 		}
 
