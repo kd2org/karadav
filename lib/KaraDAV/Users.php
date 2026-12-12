@@ -109,7 +109,12 @@ class Users
 		return true;
 	}
 
-	public function login(?string $login, ?string $password, bool $permanent = false): ?User
+	public function login(
+		?string $login,
+		#[\SensitiveParameter]
+		?string $password,
+		bool $permanent = false
+	): ?User
 	{
 		$login = null !== $login ? strtolower(trim($login)) : null;
 
