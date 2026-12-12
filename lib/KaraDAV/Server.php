@@ -82,7 +82,7 @@ class Server
 	protected function routeShare(string $uri): bool
 	{
 		$hash = strtok($uri, '/');
-		$path = strtok('');
+		$path = strtok('') ?: '';
 
 		$db = DB::getInstance();
 		$share = $db->first('SELECT * FROM shares WHERE hash = ?;', $hash);
