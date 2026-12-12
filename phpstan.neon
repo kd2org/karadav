@@ -1,0 +1,18 @@
+parameters:
+    bootstrapFiles:
+      - init.php
+    level: 3
+    scanDirectories:
+      - ./
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        - '#Access to protected property KaraDAV\\User::#'
+        -
+          message: '#Variable \$(tpl|logged_user) might not be defined#'
+          path: www/*
+        -
+          message: '#Variable \$(ldap|users) might not be defined#'
+          path: www/users/*
+
+includes:
+	- phar://phpstan.phar/conf/bleedingEdge.neon

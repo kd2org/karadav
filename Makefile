@@ -26,3 +26,6 @@ install: deps
 
 lang:
 	php -r 'require "init.php"; \KD2\Translate::extractStrings(__DIR__, "*", $$tpl); \KD2\Translate::compileGettextFiles();'
+
+phpstan:
+	phpstan.phar analyze -c phpstan.neon ./
