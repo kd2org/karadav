@@ -170,7 +170,7 @@ class User
 		Storage::deleteDirectory($path);
 	}
 
-	protected function assert(bool $ok, string $message, ...$args): void
+	protected function assert($ok, string $message, ...$args): void
 	{
 		if ($ok) {
 			return;
@@ -222,10 +222,6 @@ class User
 
 		if (isset($data->quota)) {
 			$data->quota = (int) $data->quota;
-		}
-
-		if (LDAP::enabled()) {
-			unset($data->is_admin, $data->password, $data->login);
 		}
 
 		return $data;

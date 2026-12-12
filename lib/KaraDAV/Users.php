@@ -32,32 +32,9 @@ class Users
 		return array_map([User::class, 'from'], iterator_to_array(DB::getInstance()->iterate('SELECT * FROM users ORDER BY login;')));
 	}
 
-	public function fetch(string $login): ?User
-	{
-		return User::from(DB::getInstance()->first('SELECT * FROM users WHERE login = ?;', $login));
-	}
-
 	public function get(string $login): ?User
 	{
-		$user = $this->fetch($login);
-
-		if (!$user && LDAP::enabled()) {
-			$ldap = LDAP::getInstance();
-
-			if (!$ldap->checkUser($login)) {
-				return null;
-			}
-
-			$user = new User;
-			$user->create([
-				'login' => $login,
-				'password' => self::generatePassword(),
-			]);
-
-			$user->is_admin = $ldap->checkIsAdmin($login);
-		}
-
-		return $user;
+		return User::from(DB::getInstance()->first('SELECT * FROM users WHERE login = ?;', $login));
 	}
 
 	public function getById(int $id): ?User
@@ -129,41 +106,49 @@ class Users
 			return null;
 		}
 
-		// If not, try to login
-		$ok = false;
+		$ldap_enabled = LDAP::enabled();
 
-		if (LDAP::enabled()) {
-			$ldap = LDAP::getInstance();
+		// Remote login
+		if ($ldap_enabled || AUTH_CALLBACK) {
+			if ($ldap_enabled) {
+				$ldap = LDAP::getInstance();
 
-			if (!$ldap->checkPassword($login, $password)) {
-				return null;
+				if (!$ldap->checkPassword($login, $password)) {
+					return null;
+				}
+
+				$is_admin = $ldap->checkIsAdmin($login);
+			}
+			else {
+				$r = call_user_func(AUTH_CALLBACK, $login, $password);
+
+				if ($r !== true) {
+					return null;
+				}
+
+				$is_admin = false;
 			}
 
-			$ok = true;
-		}
-		elseif (AUTH_CALLBACK) {
-			$r = call_user_func(AUTH_CALLBACK, $login, $password);
-
-			if ($r !== true) {
-				return null;
-			}
-
-			$ok = true;
-		}
-
-		$user = $this->get($login);
-
-		if (!$user && !$ok) {
-			return null;
-		}
-		elseif (!$user && $ok) {
-			$user = new User;
-			$user->create(['login' => $login, 'password' => random_bytes(10)]);
 			$user = $this->get($login);
-		}
 
-		if (!$ok && !password_verify(trim($password), $user->password)) {
-			return null;
+			if (!$user) {
+				$user = new User;
+				$user->create(['login' => $login, 'password' => bin2hex(random_bytes(16))]);
+				$user = $this->get($login);
+			}
+
+			if ($user->is_admin !== $is_admin) {
+				$user->edit(['is_admin' => $is_admin]);
+			}
+		}
+		// Local user
+		else {
+			$user = $this->get($login);
+
+			if (!$user
+				|| !password_verify(trim($password), $user->password)) {
+				return null;
+			}
 		}
 
 		@session_start();

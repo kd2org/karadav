@@ -15,6 +15,7 @@ class LDAP
 
 	static public function enabled(): bool
 	{
+		// Cannot use isset here as it only works on variables, not constants (silly)
 		$config = [LDAP_HOST, LDAP_PORT, LDAP_SECURE, LDAP_LOGIN, LDAP_FIND_USER, LDAP_FIND_IS_ADMIN, LDAP_BASE, LDAP_DISPLAY_NAME];
 		$target = count($config);
 		$config = array_filter($config, static fn($v) => $v !== null);
@@ -33,6 +34,7 @@ class LDAP
 		if (isset($this->ldap)) {
 			return;
 		}
+
 
 		$uri = sprintf('ldap%s://%s:%d', LDAP_SECURE ? 's' : '', LDAP_HOST, LDAP_PORT);
 		$l = ldap_connect($uri);
@@ -59,14 +61,6 @@ class LDAP
 	}
 
 	/**
-	 * Return TRUE if a user exists in LDAP and can login
-	 */
-	public function checkUser(string $login): bool
-	{
-		return $this->find(LDAP_FIND_USER, $login);
-	}
-
-	/**
 	 * Return TRUE if a user is an admin
 	 */
 	public function checkIsAdmin(string $login): bool
@@ -80,7 +74,7 @@ class LDAP
 	public function checkPassword(string $login, string $password): bool
 	{
 		$this->connect();
-		$ok = @ldap_bind($this->ldap, sprintf(LDAP_LOGIN, $login), $password);
+		$ok = ldap_bind($this->ldap, sprintf(LDAP_LOGIN, $login), $password);
 		return (bool) $ok;
 	}
 }
