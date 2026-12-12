@@ -1,4 +1,4 @@
-<?php
+<?php declare(strict_types=1);
 
 namespace KaraDAV;
 
@@ -95,6 +95,10 @@ class User
 				continue;
 			}
 
+			if ($key === 'is_admin' && is_int($value)) {
+				$value = (bool) $value;
+			}
+
 			$this->$key = $value;
 		}
 
@@ -141,7 +145,7 @@ class User
 		// We strip the last 6 numbers, this way we can support 32-bits systems
 		// This means we are calculating the quota in MiB, not in bytes,
 		// and you might slightly overflow your quota by 1 MiB, but it's fine.
-		array_walk($out, fn (&$value) => $value = $value ? (int) round(substr((string) $value, 0, -6) ?: 0) : $value);
+		array_walk($out, fn (&$value) => $value = $value ? (int) round((int)substr((string) $value, 0, -6) ?: 0) : $value);
 
 		if ($out['total'] === null) {
 			$out['total'] = $this->quota;
