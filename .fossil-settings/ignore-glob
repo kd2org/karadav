@@ -1,0 +1,4 @@
+data/
+error.log
+www/browser
+config.local.php
