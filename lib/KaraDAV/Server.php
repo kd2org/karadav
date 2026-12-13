@@ -110,6 +110,16 @@ class Server
 		$this->storage->setUser($user);
 
 		$root = $this->storage->getFilePathFromId($share->file);
+
+		// Share is a directory: make sure we restrict to the directory
+		if ($this->storage->isDir($root)) {
+			$root .= '/';
+		}
+		// Single file: don't allow to access anything else
+		else {
+			$path === '';
+		}
+
 		$this->storage->setRoot($root, null, $share->permissions);
 
 		$this->dav->setBaseURI('/s/' . $hash . '/');
