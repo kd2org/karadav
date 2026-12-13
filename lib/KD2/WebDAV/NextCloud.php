@@ -761,7 +761,7 @@ abstract class NextCloud
 				$permissions[] = self::PERM_SHARE;
 			}
 
-			$url = $this->createShareLink($params->path, $permissions, $params->expiry, $params->password);
+			$url = $this->createShareLink(rtrim($params->path, '/'), $permissions, $params->expiry, $params->password);
 			return $this->nc_ocs(compact('url'));
 		}
 		else {
