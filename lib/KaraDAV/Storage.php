@@ -188,6 +188,11 @@ class Storage extends AbstractStorage implements TrashInterface
 			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
 		}
 
+		// propfind on single file
+		if (is_file($path)) {
+			return [$uri];
+		}
+
 		$dir = dir($path);
 		$files = [];
 		$dirs = [];
@@ -419,13 +424,6 @@ class Storage extends AbstractStorage implements TrashInterface
 				if (is_readable($target)) {
 					$permissions[] = NextCloud::PERM_READ;
 					$permissions[] = NextCloud::PERM_SHARE;
-
-					$id = $this->getFileId($uri);
-					$is_shared = DB::getInstance()->firstColumn('SELECT 1 FROM shares WHERE file = ? LIMIT 1;', $id);
-
-					if ($is_shared) {
-						$permissions[] = NextCloud::PERM_SHARED;
-					}
 				}
 
 				// Restrict permissions (eg. for shares)
@@ -434,6 +432,20 @@ class Storage extends AbstractStorage implements TrashInterface
 						if (!str_contains($this->permissions, $permission)) {
 							unset($permissions[$i]);
 						}
+					}
+				}
+
+				// Chekc if file is shared, but only if we can share
+				if (in_array(NextCloud::PERM_SHARE, $permissions, true)) {
+					$id = $this->getFileId($uri);
+					$is_shared = DB::getInstance()->firstColumn(
+						'SELECT 1 FROM shares WHERE file = ? AND user = ? LIMIT 1;',
+						$id,
+						$this->user->id
+					);
+
+					if ($is_shared) {
+						$permissions[] = NextCloud::PERM_SHARED;
 					}
 				}
 
@@ -537,9 +549,14 @@ class Storage extends AbstractStorage implements TrashInterface
 			return false;
 		}
 
-		$this->validateFileName(basename($uri));
+		$target = $this->root;
 
-		$target = $this->root . $uri;
+		// if root is a file (eg. single shared file), then uri is not relevant
+		if (!is_file($this->root)) {
+			$this->validateFileName(basename($uri));
+			$target .= $uri;
+		}
+
 		$this->validatePath($target);
 
 		$parent = dirname($target);
@@ -639,9 +656,14 @@ class Storage extends AbstractStorage implements TrashInterface
 
 	public function delete(string $uri): void
 	{
-		$this->validateFileName(basename($uri));
+		$target = $this->root;
 
-		$target = $this->root . $uri;
+		// if root is a file (eg. single shared file), then uri is not relevant
+		if (!is_file($this->root)) {
+			$this->validateFileName(basename($uri));
+			$target .= $uri;
+		}
+
 		$this->validatePath($target);
 
 		if (!file_exists($target)) {
@@ -686,6 +708,10 @@ class Storage extends AbstractStorage implements TrashInterface
 
 	public function copymove(bool $move, string $uri, string $destination): bool
 	{
+		if (!is_dir($this->root)) {
+			throw new WebDAV_Exception('Cannot copy or move when root is not a directory', 400);
+		}
+
 		$this->validateFileName(basename($uri));
 		$this->validateFileName(basename($destination));
 
