@@ -1,6 +1,8 @@
 ## Upcoming
 
 * Security fix: enforce permissions on shared files and directories
+* Security fix: make sure that sharing a directory does not allow access to other directories with the same suffix (eg. "pizza" doesn't allow to access "pizza2")
+* Fix various sharing issues
 * Fix LDAP login (thanks @Oniricorpe)
 * Add French translation
 
