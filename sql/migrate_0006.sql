@@ -1,0 +1,2 @@
+DROP INDEX IF EXISTS shares_path;
+ALTER TABLE shares DROP COLUMN path;
