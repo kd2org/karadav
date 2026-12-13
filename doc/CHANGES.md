@@ -1,5 +1,6 @@
 ## Upcoming
 
+* Security fix: enforce permissions on shared files and directories
 * Fix LDAP login (thanks @Oniricorpe)
 * Add French translation
 

@@ -184,6 +184,10 @@ class Storage extends AbstractStorage implements TrashInterface
 		$path = $this->root . $uri;
 		$this->validatePath($path);
 
+		if (!$this->hasPermission(NextCloud::PERM_READ)) {
+			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+		}
+
 		$dir = dir($path);
 		$files = [];
 		$dirs = [];
@@ -225,6 +229,10 @@ class Storage extends AbstractStorage implements TrashInterface
 
 		if (!is_readable($path)) {
 			throw new WebDAV_Exception('You don\'t have the right to read this file', 403);
+		}
+
+		if (!$this->hasPermission(NextCloud::PERM_READ)) {
+			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
 		}
 
 		// Recommended: Use X-SendFile to make things more efficient
@@ -548,6 +556,13 @@ class Storage extends AbstractStorage implements TrashInterface
 			throw new WebDAV_Exception('You don\'t have the rights to write to this file', 403);
 		}
 
+		if (!$new && !$this->hasPermission(NextCloud::PERM_WRITE)) {
+			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+		}
+		elseif ($new && !$this->hasPermission(NextCloud::PERM_CREATE)) {
+			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+		}
+
 		$delete = false;
 		$size = 0;
 		$quota = $this->getQuota();
@@ -633,6 +648,10 @@ class Storage extends AbstractStorage implements TrashInterface
 			throw new WebDAV_Exception('Target does not exist', 404);
 		}
 
+		if (!$this->hasPermission(NextCloud::PERM_DELETE)) {
+			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+		}
+
 		// Move to trash
 		if (DEFAULT_TRASHBIN_DELAY > 0 && 0 !== strpos($uri, '.trash')) {
 			$this->moveToTrash($uri);
@@ -676,10 +695,21 @@ class Storage extends AbstractStorage implements TrashInterface
 		$this->validatePath($source);
 		$this->validatePath($target);
 
+		$source_parent = dirname($source);
 		$parent = dirname($target);
 
 		if (!file_exists($source)) {
 			throw new WebDAV_Exception('File not found', 404);
+		}
+
+		if ($move) {
+			// If source and target directory are the same, this is a rename
+			if ($source_parent === $parent && !$this->hasPermission(NextCloud::PERM_RENAME)) {
+				throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+			}
+			elseif ($source_parent !== $parent && !$this->hasPermission(NextCloud::PERM_MOVE)) {
+				throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+			}
 		}
 
 		$overwritten = file_exists($target);
@@ -861,11 +891,15 @@ class Storage extends AbstractStorage implements TrashInterface
 
 		$parent = dirname($target);
 
+		if (!$this->hasPermission(NextCloud::PERM_MKDIR)) {
+			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+		}
+
 		if (file_exists($target)) {
 			throw new WebDAV_Exception('There is already a file with that name', 405);
 		}
 
-		if (!file_exists($parent)) {
+		if (!file_exists($parent) || !is_dir($parent)) {
 			throw new WebDAV_Exception('The parent directory does not exist', 409);
 		}
 
@@ -920,6 +954,10 @@ class Storage extends AbstractStorage implements TrashInterface
 
 	public function proppatch(string $uri, array $properties): array
 	{
+		if (!$this->hasPermission(NextCloud::PERM_WRITE)) {
+			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+		}
+
 		$db = DB::getInstance();
 
 		$db->begin();
@@ -1069,9 +1107,6 @@ class Storage extends AbstractStorage implements TrashInterface
 		return strrev($result);
 	}
 
-	/**
-	 * @return int|string
-	 */
 	static public function getDirectorySize(string $path): int|string
 	{
 		$total = 0;
@@ -1349,5 +1384,10 @@ class Storage extends AbstractStorage implements TrashInterface
 	{
 		$hash = sha1($id . $size);
 		return sprintf('%s/thumbnails/%.2s/%2$s', CACHE_PATH, $hash);
+	}
+
+	protected function hasPermission(string $permission): bool
+	{
+		return null === $this->permissions || str_contains($this->permissions, $permission);
 	}
 }
