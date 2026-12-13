@@ -1345,9 +1345,9 @@ class Storage extends AbstractStorage implements TrashInterface
 		}
 	}
 
-	public function getThumbnailCachePath(string $uri, int $size): string
+	public function getThumbnailCachePath(int $id, int $size): string
 	{
-		$hash = sha1($uri . $size);
+		$hash = sha1($id . $size);
 		return sprintf('%s/thumbnails/%.2s/%2$s', CACHE_PATH, $hash);
 	}
 }
