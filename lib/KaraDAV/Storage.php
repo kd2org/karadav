@@ -99,8 +99,13 @@ class Storage extends AbstractStorage implements TrashInterface
 			return false;
 		}
 
+		// Restrict path to root if root is not a directory
+		if (!str_ends_with($this->root, '/')
+			&& $path !== $this->root) {
+			return false;
+		}
 		// make sure we stay in users root
-		if (0 !== strpos($path, $this->root)) {
+		elseif (0 !== strpos($path, $this->root)) {
 			return false;
 		}
 
