@@ -117,7 +117,7 @@ class Server
 		}
 		// Single file: don't allow to access anything else
 		else {
-			$path === '';
+			$path = '';
 		}
 
 		$this->storage->setRoot($root, null, $share->permissions);
