@@ -742,6 +742,9 @@ class Storage extends AbstractStorage implements TrashInterface
 				throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
 			}
 		}
+		elseif (!$this->hasPermission(NextCloud::PERM_CREATE)) {
+			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+		}
 
 		$overwritten = file_exists($target);
 
