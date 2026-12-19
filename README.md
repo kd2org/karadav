@@ -94,13 +94,13 @@ KaraDAV is not a drop-in replacement for NextCloud. It is not intended to be. It
 | Chunked upload of large files | ✅ | ✅ | ✅ |
 | Notes | ✅ | ✅ | ✅ |
 | File versioning | Planned | ✅ | ✅ |
-| File sharing | Planned | ✅ | ✅ |
+| File sharing | ✅ | ✅ | ✅ |
 | File searching | Planned | ✅ | ✅ |
 | Calendar | ❌ | ✅ | ✅ |
 | Contacts | ❌ |  ✅ | ✅ |
 | Install other apps | ✅¹ | ✅ | ✅ |
-| 2FA | ❌ |  ✅ | ✅ |
-| LDAP | ✅ |  ✅ | ✅ |
+| 2FA | Planned |  ✅ | ✅ |
+| LDAP | ✅ | ✅ | ✅ |
 | Database | SQLite | SQLite, PostgreSQL, MySQL | Filesystem |
 | Web UI | Minimal | Advanced, but clunky | Basic |
 | Commercial support | ❌ |  ✅ | ✅ |
@@ -163,8 +163,11 @@ I don't own an Apple device. If someone with an Apple device wants to do some te
   * [Cyberduck](https://cyberduck.io/) or [Mountain Duck](https://mountainduck.io/) (proprietary)
   * [WinSCP](https://winscp.net/)
 * Android:
+* [Mirror](https://github.com/He11PC/android-mirror): two-way sync between WebDAV and local folders, works well, and has a NO AI policy <3
   * [DAVx⁵](https://www.davx5.com/) (libre), see [the manual](https://manual.davx5.com/webdav_mounts.html) for how to set up a WebDAV mount
   * [RCX](https://f-droid.org/en/packages/io.github.x0b.rcx/) or its fork [Round-Sync](https://github.com/newhinton/Round-Sync)
+  * [Voyager](https://github.com/AlanHuang99/Voyager) (made with AI?) file manager
+  * [Twig](https://github.com/dev2ex/twig) (made with AI?) dual pane file manager, seems like it is a copy of X-Plore
 
 ### Others
 
@@ -179,14 +182,13 @@ I don't own an Apple device. If someone with an Apple device wants to do some te
   * the native webclient (also called 'MiniRedir') **is notoriously bad**. We tested it successfully on Windows 10, but it seems to now [be deprecated and scheduled to be removed](https://help.nextcloud.com/t/end-of-microsoft-support-for-its-webclient-service-on-windows-10-and-11/174121) in Windows 11.
   * [CarotDAV](http://rei.to/carotdav_en.html) (proprietary, untested)
 * Android:
-  * [EasySync](https://github.com/phpbg/easysync) (does not allow to sync user-chosen folders sadly)
+  * [EasySync](https://github.com/phpbg/easysync) (tested, but does not allow to sync user-chosen folders)
+  * [Voyager](https://github.com/AlanHuang99/Voyager) (made with AI?) file manager, tested to work
   * [WebDAV provider](https://github.com/alexbakker/webdav-provider) (gives access to WebDAV from other file managers, like DAVx5 does, untested)
   * [WebDAV Sync](https://github.com/SakiiCode/WebDavSync) (untested)
   * [X-Plore](https://www.lonelycatgames.com/apps/xplore) (proprietary) has been tested and works, but the app is now full of intrusive video ads, don't use it!
   * [DrivinCloudOpen](https://github.com/bohwaz/drivinCloudOpen) is a defunct open-source Android WebDAV client that was easy to use
-* iOS:
-  * [WebDAV Nav+](https://apps.apple.com/app/webdav-nav/id412341302) (proprietary, untested)
-  * [WebDAV Navigator](https://apps.apple.com/app/webdav-navigator/id382551345) (proprietary, untested)
+* iOS: untested, you will find WebDAV clients in the app store
 
 ## WOPI (office document editing) server compatibility
 
