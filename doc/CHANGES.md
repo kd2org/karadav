@@ -1,5 +1,16 @@
 ## Upcoming
 
+* Collabora:
+  * the editor now uses all the screen, and has a close button
+  * add support for renaming files
+  * add support for "Save As" method
+  * disable sidebar by default
+* WOPI server:
+  * implement RenameFile method
+  * implement PutRelativeFile method
+  * fix: a token for a share cannot be used if the share has expired
+* Fix: when moved/renamed/edited, a file now keeps the same ID in the cache, avoiding issues with NextCloud clients
+* Fix: zipping files was broken
 * Security fix: enforce permissions on shared files and directories
 * Security fix: make sure that sharing a directory does not allow access to other directories with the same suffix (eg. "pizza" doesn't allow to access "pizza2")
 * Fix various sharing issues
