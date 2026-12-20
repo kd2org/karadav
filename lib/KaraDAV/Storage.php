@@ -657,6 +657,12 @@ class Storage extends AbstractStorage implements TrashInterface
 		}
 
 		$this->createFileCache($uri);
+		$id = $this->getFileId($uri);
+
+		// Remove cached thumbnails when image changes
+		foreach (self::THUMBNAIL_SIZES as $size) {
+			@unlink($this->getThumbnailCachePath($id, $size));
+		}
 
 		return $new;
 	}
