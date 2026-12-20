@@ -106,8 +106,11 @@ class Server
 			return true;
 		}
 
-		$user = $this->users->getById($share->user);
-		$this->storage->setUser($user);
+		if ($this->storage->setShare($share)) {
+			// This might fail if the user has been deleted
+			http_response_code(404);
+			return true;
+		}
 
 		$root = $this->storage->getFilePathFromId($share->file);
 

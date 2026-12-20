@@ -16,6 +16,7 @@ class Storage extends AbstractStorage implements TrashInterface
 	protected ?string $permissions = null;
 	protected ?stdClass $quota = null;
 	protected ?string $root;
+	protected ?Share $share = null;
 
 	const THUMBNAIL_SIZES = [150, 500, 1200];
 
@@ -60,6 +61,18 @@ class Storage extends AbstractStorage implements TrashInterface
 		$this->user = $user;
 		$this->ensureDirectoryExists($user->path);
 		$this->root = realpath($user->path) . '/';
+	}
+
+	public function setShare(Share $share): bool
+	{
+		$user = $this->users->getById($share->user);
+
+		if (!$user) {
+			return false;
+		}
+
+		$this->setUser($user);
+		$this->share = $share;
 	}
 
 	public function setRoot(string $path, ?int $max_quota = null, ?string $permissions = null): void
@@ -485,9 +498,9 @@ class Storage extends AbstractStorage implements TrashInterface
 					return self::getFileSize($target);
 				}
 			case WOPI::PROP_FILE_URI:
-				$id = gzcompress($uri);
-				$id = WOPI::base64_encode_url_safe($id);
-				return WWW_URL . 'wopi/files/' . $id;
+			case WOPI::PROP_TOKEN:
+			case WOPI::PROP_TOKEN_TTL:
+				throw new \LogicException('These properties should not be handled here');
 			default:
 				break;
 		}
@@ -521,21 +534,27 @@ class Storage extends AbstractStorage implements TrashInterface
 			$properties = array_merge(WebDAV::BASIC_PROPERTIES, $extended_props);
 		}
 
-		// Make sure resourcetype is always included, even if not requested,
-		// this ensures directory URLs are correct
-		// see https://github.com/kd2org/karadav/pull/91
-		if (!in_array('DAV::resourcetype', $properties)) {
-			$properties[] = 'DAV::resourcetype';
-		}
-
 		$out = [];
 
 		// Generate a new token for WOPI, and provide also TTL
-		if (in_array(WOPI::PROP_TOKEN, $properties)) {
+		if (in_array(WOPI::PROP_TOKEN, $properties, true)
+			|| in_array(WOPI::PROP_WOPI_URL, $properties, true)) {
 			$out = $this->createWopiToken($uri);
-			unset($properties[WOPI::PROP_TOKEN], $properties[WOPI::PROP_TOKEN_TTL]);
-		}
 
+			foreach ($out as $key => $v) {
+				$found = array_search($key, $properties, true);
+
+				if ($found !== false) {
+					unset($properties[$found]);
+				}
+			}
+		}
+		// Make sure resourcetype is always included, even if not requested,
+		// this ensures directory URLs are correct
+		// see https://github.com/kd2org/karadav/pull/91
+		elseif (!in_array('DAV::resourcetype', $properties)) {
+			$properties[] = 'DAV::resourcetype';
+		}
 
 		foreach ($properties as $name) {
 			$v = $this->get_file_property($uri, $name, $depth);
@@ -651,11 +670,18 @@ class Storage extends AbstractStorage implements TrashInterface
 			return;
 		}
 
-		DB::getInstance()->run('REPLACE INTO files (user, path, size, modified) VALUES (?, ?, ?, ?);',
+		$size = filesize($target);
+		$time = filemtime($target);
+
+		DB::getInstance()->run(
+			'INSERT INTO files (user, path, size, modified) VALUES (?, ?, ?, ?)
+				ON CONFLICT DO UPDATE SET size = ?, modified = ?;',
 			$this->user->id,
 			$uri,
-			filesize($target),
-			filemtime($target)
+			$size,
+			$time,
+			$size,
+			$time
 		);
 	}
 
@@ -800,7 +826,6 @@ class Storage extends AbstractStorage implements TrashInterface
 		$db = DB::getInstance();
 
 		if ($move) {
-			// FIXME: instead of delete/re-create indexed files, which changes their IDs, update their path in the cache
 			$sql = 'SELECT id FROM files WHERE user = ? AND (path = ? OR path LIKE ? OR path = ? OR path LIKE ?);';
 			$params = [
 				$this->user->id,
@@ -812,25 +837,46 @@ class Storage extends AbstractStorage implements TrashInterface
 
 			// Remove thumbnails
 			foreach ($db->iterate($sql, ...$params) as $file) {
+				// TODO: rename thumbnails instead of recreating them
 				foreach (self::THUMBNAIL_SIZES as $size) {
 					@unlink($this->getThumbnailCachePath($file->id, $size));
 				}
 			}
+
+			if ($overwritten) {
+				// Remove overwritten files from cache
+				$db->run(
+					'DELETE FROM files WHERE user = ? AND (path = ? OR path LIKE ?);',
+					$this->user->id,
+					$destination,
+					$db->getPathLikeExpression($destination)
+				);
+			}
+
+			// Change renamed paths in cache
+			$db->run(
+				'UPDATE files SET path = ? WHERE user = ? AND path = ?;',
+				$destination,
+				$this->user->id,
+				$uri
+			);
+
+			$db->run(
+				'UPDATE files SET path = ? || SUBSTR(path, 1 + ?) WHERE user = ? AND path LIKE ?;',
+				$destination,
+				strlen($uri),
+				$this->user->id,
+				$db->getPathLikeExpression($uri)
+			);
+		}
+		else {
+			$db->begin();
+
+			// TODO: copy thumbnails when copying image files
+			self::indexFiles($this->user, $destination);
+			$db->commit();
 		}
 
-		$db->begin();
-
-		if ($move) {
-			// Delete old cache entries
-			$sql = 'DELETE FROM files WHERE user = ? AND (path = ? OR path LIKE ? OR path = ? OR path LIKE ?);';
-			$db->run($sql, ...$params);
-		}
-
-		self::indexFiles($this->user, $destination);
-
-		// TODO: copy thumbnails when copying image files
-
-		$db->commit();
 
 		return $overwritten;
 	}
@@ -1202,60 +1248,93 @@ class Storage extends AbstractStorage implements TrashInterface
 			return null;
 		}
 
-		$user = $this->user;
 		$ttl = time()+(3600*10);
-
-		$hash = sha1($uri);
-		$random = substr(sha1(random_bytes(10)), 0, 10);
-		$login = $user->login;
+		$file_id = $this->getFileId($uri);
+		$bytes = random_bytes(16);
+		$random = substr(sha1($bytes), 0, 10);
+		$user_id = $this->user->id;
+		$share_hash = $this->share ? $this->share->hash : '';
 
 		// Use the user password as a server secret
-		$hmac = WebDAV::hmac(compact('ttl', 'random', 'hash', 'login'), $user->password);
-		$data = sprintf('%s_%s_%d_%s', $hmac, $random, $ttl, $login);
+		$hmac = WebDAV::hmac(compact('ttl', 'random', 'file_id', 'user_id', 'share_hash'), $this->user->password);
+		$data = implode('_', compact('hmac', 'random', 'ttl', 'file_id', 'user_id', 'share_hash'));
 
-		$id = gzcompress($uri);
-		$id = WOPI::base64_encode_url_safe($id);
+		$id = WOPI::base64_encode_url_safe($bytes);
 		$url = WWW_URL . 'wopi/files/' . $id;
 
 		return [
-			WOPI::PROP_WOPI_URL => $url,
-			WOPI::PROP_TOKEN => WOPI::base64_encode_url_safe($data),
+			WOPI::PROP_WOPI_URL  => $url,
+			WOPI::PROP_TOKEN     => WOPI::base64_encode_url_safe($data),
 			WOPI::PROP_TOKEN_TTL => $ttl * 1000,
 		];
 	}
 
 	public function verifyWopiToken(string $id, string $token): ?array
 	{
-		$id = WOPI::base64_decode_url_safe($id);
-		$uri = gzuncompress($id);
-
-		if (false !== strpos($uri, '../')) {
-			return null;
-		}
+		$bytes = WOPI::base64_decode_url_safe($id);
+		$verify = substr(sha1($bytes), 0, 10);
 
 		$token_decode = WOPI::base64_decode_url_safe($token);
 
-		list($user_hmac, $random, $ttl, $login) = explode('_', $token_decode);
+		@list($user_hmac, $random, $ttl, $file_id, $user_id, $share_hash) = explode('_', $token_decode);
+
 		$ttl = (int) $ttl;
+		$file_id = (int) $file_id;
+		$user_id = (int) $user_id;
 
+		// It's called TTL but it's actually an expiry timestamp
 		if ($ttl < time()) {
+			throw new \InvalidArgumentException('Token has expired');
 			return null;
 		}
 
-		$user = (new Users)->get($login);
-
-		if (!$user) {
+		// Verify that random hash in token is the same as the identifier
+		if (!hash_equals($verify, $random)) {
+			throw new \InvalidArgumentException('Token random value does not match');
 			return null;
 		}
 
+		$user = (new Users)->getById($user_id);
+
+		if (null === $user) {
+			throw new \InvalidArgumentException('Token user does not exist');
+			return null;
+		}
+
+		$hmac = WebDAV::hmac(compact('ttl', 'random', 'file_id', 'user_id', 'share_hash'), $user->password);
+
+		// Verify HMAC
+		if (!hash_equals($hmac, $user_hmac)) {
+			throw new \InvalidArgumentException('Token HMAC doesn not match');
+			return null;
+		}
+
+		// This must be done before
 		$this->setUser($user);
 
-		$hash = sha1($uri);
-		$user = $this->user;
-		$hmac = WebDAV::hmac(compact('ttl', 'random', 'hash', 'login'), $user->password);
+		$uri = $this->getFilePathFromId($file_id);
 
-		if (!hash_equals($hmac, $user_hmac)) {
+		if (null === $uri) {
+			throw new \InvalidArgumentException('Token file does not exist: ' . $file_id);
 			return null;
+		}
+
+		$share = null;
+
+		// Verify share if token comes from a share
+		if ($share_hash) {
+			$share = $db->first('SELECT * FROM shares WHERE hash = ? AND user = ?;', $share_hash, $user_id);
+
+			if (!$share) {
+				throw new \InvalidArgumentException('Token share does not exist');
+				return null;
+			}
+
+			if (isset($share->expiry)
+				&& $share->expiry < time()) {
+				throw new \InvalidArgumentException('Token share has expired');
+				return null;
+			}
 		}
 
 		$this->root = $user->path;
@@ -1263,18 +1342,30 @@ class Storage extends AbstractStorage implements TrashInterface
 		$this->validatePath($path);
 
 		if (!file_exists($path)) {
+			throw new \InvalidArgumentException('WOPI file does not exist: ' . $path);
 			return null;
 		}
 
-		$readonly = !is_writeable($path);
+		if ($share) {
+			$can_write = str_contains($share->permissions, NextCloud::PERM_WRITE);
+			$can_rename = str_contains($share->permissions, NextCloud::PERM_RENAME);
+			$can_create = str_contains($share->permissions, NextCloud::PERM_CREATE);
+		}
+		else {
+			$can_write = is_writeable($path);
+			$can_rename = true;
+			$can_create = true;
+		}
 
 		return [
-			WOPI::PROP_FILE_URI      => $uri,
-			WOPI::PROP_READ_ONLY     => $readonly,
-			WOPI::PROP_USER_NAME     => $user->login,
-			WOPI::PROP_USER_ID       => md5($user->login),
-			WOPI::PROP_USER_AVATAR   => $user->avatar_url,
-			WOPI::PROP_LAST_MODIFIED => $this->get_file_property($uri, WOPI::PROP_LAST_MODIFIED, 0),
+			WOPI::PROP_FILE_URI       => $uri,
+			WOPI::PROP_READ_ONLY      => !$can_write,
+			WOPI::PROP_RENAME         => $can_rename,
+			WOPI::PROP_WRITE_RELATIVE => $can_write,
+			WOPI::PROP_USER_NAME      => $share ? null : $user->login,
+			WOPI::PROP_USER_ID        => $share ? null : $user->id,
+			WOPI::PROP_USER_AVATAR    => $share ? null : $user->avatar_url,
+			WOPI::PROP_LAST_MODIFIED  => $this->get_file_property($uri, WOPI::PROP_LAST_MODIFIED, 0),
 		];
 	}
 
