@@ -16,7 +16,7 @@ class Storage extends AbstractStorage implements TrashInterface
 	protected ?string $permissions = null;
 	protected ?stdClass $quota = null;
 	protected ?string $root;
-	protected ?Share $share = null;
+	protected ?stdClass $share = null;
 
 	const THUMBNAIL_SIZES = [150, 500, 1200];
 
@@ -63,9 +63,9 @@ class Storage extends AbstractStorage implements TrashInterface
 		$this->root = realpath($user->path) . '/';
 	}
 
-	public function setShare(Share $share): bool
+	public function setShare(stdClass $share): bool
 	{
-		$user = $this->users->getById($share->user);
+		$user = (new Users)->getById($share->user);
 
 		if (!$user) {
 			return false;
@@ -73,6 +73,21 @@ class Storage extends AbstractStorage implements TrashInterface
 
 		$this->setUser($user);
 		$this->share = $share;
+
+		$root = $this->getFilePathFromId($share->file);
+
+		// Share is a directory: make sure we restrict to the directory
+		if ($this->isDir($root)) {
+			$root .= '/';
+		}
+		// Single file: don't allow to access anything else
+		else {
+			$path = '';
+		}
+
+		$this->setRoot($root, null, $share->permissions);
+
+		return true;
 	}
 
 	public function setRoot(string $path, ?int $max_quota = null, ?string $permissions = null): void
@@ -118,7 +133,7 @@ class Storage extends AbstractStorage implements TrashInterface
 			return false;
 		}
 		// make sure we stay in users root
-		elseif (0 !== strpos($path, $this->root)) {
+		elseif (!str_starts_with($path, $this->root)) {
 			return false;
 		}
 
@@ -743,7 +758,7 @@ class Storage extends AbstractStorage implements TrashInterface
 		$db->commit();
 	}
 
-	public function copymove(bool $move, string $uri, string $destination): bool
+	public function copymove(bool $move, string $uri, string $destination, bool $check_permissions = true): bool
 	{
 		if (!is_dir($this->root)) {
 			throw new WebDAV_Exception('Cannot copy or move when root is not a directory', 400);
@@ -765,17 +780,19 @@ class Storage extends AbstractStorage implements TrashInterface
 			throw new WebDAV_Exception('File not found', 404);
 		}
 
-		if ($move) {
-			// If source and target directory are the same, this is a rename
-			if ($source_parent === $parent && !$this->hasPermission(NextCloud::PERM_RENAME)) {
+		if ($check_permissions) {
+			if ($move) {
+				// If source and target directory are the same, this is a rename
+				if ($source_parent === $parent && !$this->hasPermission(NextCloud::PERM_RENAME)) {
+					throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+				}
+				elseif ($source_parent !== $parent && !$this->hasPermission(NextCloud::PERM_MOVE)) {
+					throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
+				}
+			}
+			elseif (!$this->hasPermission(NextCloud::PERM_CREATE)) {
 				throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
 			}
-			elseif ($source_parent !== $parent && !$this->hasPermission(NextCloud::PERM_MOVE)) {
-				throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
-			}
-		}
-		elseif (!$this->hasPermission(NextCloud::PERM_CREATE)) {
-			throw new WebDAV_Exception('You don\'t have the permission to do this', 403);
 		}
 
 		$overwritten = file_exists($target);
@@ -1254,8 +1271,13 @@ class Storage extends AbstractStorage implements TrashInterface
 			return null;
 		}
 
-		$ttl = time()+(3600*10);
 		$file_id = $this->getFileId($uri);
+
+		if (!$file_id) {
+			return null;
+		}
+
+		$ttl = time()+(3600*10);
 		$bytes = random_bytes(16);
 		$random = substr(sha1($bytes), 0, 10);
 		$user_id = $this->user->id;
@@ -1329,6 +1351,7 @@ class Storage extends AbstractStorage implements TrashInterface
 
 		// Verify share if token comes from a share
 		if ($share_hash) {
+			$db = DB::getInstance();
 			$share = $db->first('SELECT * FROM shares WHERE hash = ? AND user = ?;', $share_hash, $user_id);
 
 			if (!$share) {
@@ -1341,10 +1364,11 @@ class Storage extends AbstractStorage implements TrashInterface
 				throw new \InvalidArgumentException('Token share has expired');
 				return null;
 			}
+
+			$this->setShare($share);
 		}
 
-		$this->root = $user->path;
-		$path = $user->path . $uri;
+		$path = $this->root . $uri;
 		$this->validatePath($path);
 
 		if (!file_exists($path)) {
@@ -1367,7 +1391,7 @@ class Storage extends AbstractStorage implements TrashInterface
 			WOPI::PROP_FILE_URI       => $uri,
 			WOPI::PROP_READ_ONLY      => !$can_write,
 			WOPI::PROP_RENAME         => $can_rename,
-			WOPI::PROP_WRITE_RELATIVE => $can_write,
+			WOPI::PROP_WRITE_RELATIVE => $can_create,
 			WOPI::PROP_USER_NAME      => $share ? null : $user->login,
 			WOPI::PROP_USER_ID        => $share ? null : $user->id,
 			WOPI::PROP_USER_AVATAR    => $share ? null : $user->avatar_url,
@@ -1394,7 +1418,7 @@ class Storage extends AbstractStorage implements TrashInterface
 
 		file_put_contents($target, $info);
 
-		$this->move($uri, '.trash/files/' . $name);
+		$this->copymove(true, $uri, '.trash/files/' . $name, false);
 	}
 
 	public function restoreFromTrash(string $uri): void
@@ -1414,7 +1438,7 @@ class Storage extends AbstractStorage implements TrashInterface
 			$this->delete('.trash/info/' . $uri . '.trashinfo');
 		}
 
-		$this->move('.trash/files/' . $uri, $dest);
+		$this->copymove(true, '.trash/files/' . $uri, $dest, false);
 	}
 
 	public function emptyTrash(): void

@@ -106,24 +106,11 @@ class Server
 			return true;
 		}
 
-		if ($this->storage->setShare($share)) {
+		if (!$this->storage->setShare($share)) {
 			// This might fail if the user has been deleted
 			http_response_code(404);
 			return true;
 		}
-
-		$root = $this->storage->getFilePathFromId($share->file);
-
-		// Share is a directory: make sure we restrict to the directory
-		if ($this->storage->isDir($root)) {
-			$root .= '/';
-		}
-		// Single file: don't allow to access anything else
-		else {
-			$path = '';
-		}
-
-		$this->storage->setRoot($root, null, $share->permissions);
 
 		$this->dav->setBaseURI('/s/' . $hash . '/');
 
