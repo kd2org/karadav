@@ -2,6 +2,7 @@
 
 namespace KaraDAV;
 
+use KD2\ErrorException;
 use KD2\WebDAV\NextCloud as WebDAV_NextCloud;
 use KD2\WebDAV\NextCloud\SharesInterface;
 
@@ -334,8 +335,8 @@ class NextCloud extends WebDAV_NextCloud implements SharesInterface
 				$i->save($cache_path, 'webp');
 				unset($i);
 			}
-			catch (\UnexpectedValueException $e) {
-				throw new WebDAV_Exception('Not an image', 404);
+			catch (\UnexpectedValueException|\InvalidArgumentException $e) {
+				throw new WebDAV_Exception('Not an image', 404, $e);
 			}
 		}
 		else {
