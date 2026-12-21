@@ -72,7 +72,14 @@ class WOPI
 	const PROP_FILE_URI = self::NS . ':file-uri';
 	const PROP_WOPI_URL = self::NS . ':wopi-url';
 	const PROP_TOKEN = self::NS . ':token';
+
+	/**
+	 * A 64-bit integer containing the number of milliseconds since January 1, 1970 UTC
+	 * and representing the expiration date and time stamp of the access_token.
+	 * Despite its misleading name, it doesn't represent a time duration for which the access token is valid.
+	 */
 	const PROP_TOKEN_TTL = self::NS . ':token-ttl';
+
 	const PROP_READ_ONLY = self::NS . ':ReadOnly';
 	const PROP_RENAME = self::NS . ':UserCanRename';
 	const PROP_WRITE_RELATIVE = self::NS . ':UserCanWriteRelative';
@@ -80,7 +87,6 @@ class WOPI
 	const PROP_USER_ID = self::NS . ':UserId';
 	const PROP_USER_AVATAR = self::NS . ':UserExtraInfo-Avatar';
 	const PROP_OWNER_ID = self::NS . ':OwnerId';
-	const PROP_POSTMESSAGE_ORIGIN = self::NS . ':PostMessageOrigin';
 	const PROP_LAST_MODIFIED = 'DAV::getlastmodified';
 
 	// Custom WOPI date format, as Collabora doesn't support anything else
@@ -411,12 +417,6 @@ class WOPI
 			'IsAnonymousUser'         => isset($props[self::PROP_USER_ID]) ? false : true,
 		];
 
-		// Allow for PostMessage API
-		// See https://sdk.collaboraonline.com/docs/advanced_integration.html?highlight=postmessageorigin
-		if (isset($props[self::PROP_POSTMESSAGE_ORIGIN])) {
-			$data['PostMessageOrigin'] = $props[self::PROP_POSTMESSAGE_ORIGIN];
-		}
-
 		if (isset($props[self::PROP_USER_AVATAR])) {
 			$data['UserExtraInfo'] = ['avatar' => $props[self::PROP_USER_AVATAR]];
 		}
@@ -592,7 +592,11 @@ class WOPI
 
 		$src = $props[self::PROP_WOPI_URL] ?? null;
 		$token = $props[self::PROP_TOKEN] ?? null;
-		$token_ttl = $props[self::PROP_TOKEN_TTL] ?? (time() + 10 * 3600);
+
+		// access_token_TTL: A 64-bit integer containing the number of milliseconds since
+		// January 1, 1970 UTC and representing the expiration date and time stamp of the access_token.
+		// Despite its misleading name, it doesn't represent a time duration for which the access token is valid.
+		$token_ttl = $props[self::PROP_TOKEN_TTL] ?? (time() + 10 * 3600 * 1000);
 
 		if (!$token) {
 			throw new Exception('Access forbidden: no token was created', 403);
@@ -603,66 +607,8 @@ class WOPI
 
 	public function getEditorFrameHTML(string $editor_url, string $src, string $token, int $token_ttl, array $options = []): string
 	{
-		// access_token_TTL: A 64-bit integer containing the number of milliseconds since
-		// January 1, 1970 UTC and representing the expiration date and time stamp of the access_token.
-		// Despite its misleading name, it doesn't represent a time duration for which the access token is valid.
-		$token_ttl *= 1000;
-
 		// Append WOPI host URL
 		$url = $this->setEditorOptions($editor_url, ['WOPISrc' => $src]);
-
-		$js = '';
-
-		// Collabora specific JS event
-		// see https://sdk.collaboraonline.com/docs/postmessage_api.html
-		// and also: https://github.com/nextcloud/richdocuments/blob/9857854151e4e07f82bb6dad81f9741d37b9b858/src/view/Office.vue#L547
-		if (false !== strpos($editor_url, 'cool.html')) {
-			$close_action = 'null';
-
-			$js .= '
-			var origin = document.forms[0].action.replace(/^(https?:\/\/[^\/]+)\/.*$/, \'$1\');
-			var iframe = document.querySelector(\'iframe\');
-			var filename = null;
-
-			function send(id, values)
-			{
-				iframe.contentWindow.postMessage(JSON.stringify({
-					\'MessageId\': id,
-					\'SendTime\': Date.now(),
-					\'Values\': values ?? {}
-				}), origin);
-			}
-
-			window.addEventListener(\'message\', event => {
-				// Make sure we only trust Collabora events
-				if (event.origin !== origin) return;
-				if (event.source !== iframe.contentWindow) return;
-
-				var msg = JSON.parse(event.data);
-				var id = msg.MessageId;
-				var args = msg.Values;
-
-				if (id === \'App_LoadingStatus\' && args.Status === \'Document_Loaded\') {
-					send(\'Host_PostmessageReady\');
-				}
-				else if (id === \'Action_Load_Resp\' && args.success) {
-					send(\'Host_PostmessageReady\');
-				}
-				else if (id === \'UI_SaveAs\') {
-					var ext = args.format ?? null;
-					var name = \'new_file\' + (ext ?? \'.ext\');
-					var save_as_message = navigator.language.match(/\bfr\b/) ? \'Indiquez le nom du nouveau fichier\' : \'Enter new file name\';
-
-					if (new_name = window.prompt(save_as_message, name)) {
-						send(\'Action_SaveAs\', {Filename: new_name});
-					}
-				}
-				else if (window.parent) {
-					const evt = new CustomEvent(id, { detail: {args, send} });
-					window.parent.dispatchEvent(evt);
-				}
-			});';
-		}
 
 		return <<<EOF
 		<form target="frame" action="{$url}" method="post">
@@ -674,7 +620,6 @@ class WOPI
 
 		<script type="text/javascript">
 		document.forms[0].submit();
-		{$js}
 		</script>
 EOF;
 	}
