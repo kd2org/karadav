@@ -235,7 +235,12 @@ class Image
 
 	public function openFromBlob(string $data): void
 	{
-		$info = getimagesizefromstring($data);
+		try {
+			$info = getimagesizefromstring($data);
+		}
+		catch (\Throwable $e) {
+			throw new \UnexpectedValueException(sprintf('Invalid image blob: %s', $e->getMessage()), 0, $e);
+		}
 
 		// Find MIME type
 		if (!$info) {
@@ -772,7 +777,12 @@ class Image
 				break;
 			}
 
-			$info = unpack('nlength', $l);
+			$info = @unpack('nlength', $l);
+
+			if (!isset($info['length'])) {
+				return null;
+			}
+
 			$section_length = $info['length'];
 
 			if ($marker == "\xff\xe1")
@@ -789,10 +799,20 @@ class Image
 
 				fseek($file, 2, SEEK_CUR);
 
-				$info = unpack(strtoupper($sign) . 'offset', fread($file, 4));
+				$info = @unpack(strtoupper($sign) . 'offset', fread($file, 4));
+
+				if (!isset($info['offset'])) {
+					return null;
+				}
+
 				fseek($file, $info['offset'] - 8, SEEK_CUR);
 
-				$info = unpack($sign . 'tags', fread($file, 2));
+				$info = @unpack($sign . 'tags', fread($file, 2));
+
+				if (!isset($info['tags'])) {
+					return null;
+				}
+
 				$tags = $info['tags'];
 
 				for ($i = 0; $i < $tags; $i++)
@@ -803,13 +823,17 @@ class Image
 						break;
 					}
 
-					$info = unpack(sprintf('%stag', $sign), $data);
+					$info = @unpack(sprintf('%stag', $sign), $data);
+
+					if (!isset($info['tag'])) {
+						return null;
+					}
 
 					if ($info['tag'] == 0x0112)
 					{
 						fseek($file, 6, SEEK_CUR);
-						$info = unpack(sprintf('%sorientation', $sign), fread($file, 2));
-						$this->orientation = $info['orientation'];
+						$info = @unpack(sprintf('%sorientation', $sign), fread($file, 2));
+						$this->orientation = $info['orientation'] ?? null;
 						break(2);
 					}
 					else
